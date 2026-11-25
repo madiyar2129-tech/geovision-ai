@@ -1,0 +1,2228 @@
+<!DOCTYPE html>
+<html lang="ru" class="dark scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GeoVision AI — Интеллектуальный веб-просмотрщик GeoJSON и KML | ГИК 26-1 КазГАСА</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'Fira Code', 'monospace'],
+                    },
+                    colors: {
+                        gis: {
+                            950: '#070b14',
+                            900: '#0f172a',
+                            850: '#162033',
+                            800: '#1e293b',
+                            700: '#334155',
+                            accent: '#0ea5e9',
+                            emerald: '#10b981',
+                            amber: '#f59e0b',
+                            rose: '#f43f5e'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <!-- Leaflet CSS & JS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <style>
+        /* Топографический паттерн для фона Hero-секции */
+        .topo-pattern {
+            background-image: radial-gradient(rgba(14, 165, 233, 0.14) 1px, transparent 1px),
+                              radial-gradient(rgba(16, 185, 129, 0.08) 1px, transparent 1px);
+            background-size: 32px 32px;
+            background-position: 0 0, 16px 16px;
+        }
+
+        /* Кастомные скроллбары */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(148, 163, 184, 0.3);
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(148, 163, 184, 0.5);
+        }
+
+        /* Leaflet Popup */
+        .leaflet-popup-content-wrapper {
+            border-radius: 12px !important;
+            padding: 0 !important;
+            overflow: hidden;
+            box-shadow: 0 12px 28px -5px rgba(0, 0, 0, 0.4) !important;
+        }
+        .dark .leaflet-popup-content-wrapper,
+        .dark .leaflet-popup-tip {
+            background-color: #1e293b !important;
+            color: #f8fafc !important;
+            border: 1px solid #334155;
+        }
+        .leaflet-popup-content {
+            margin: 0 !important;
+            min-width: 240px;
+        }
+
+        /* Пульсирующее кольцо для аномалий и подсветки ИИ */
+        @keyframes pulseRing {
+            0% { transform: scale(0.85); opacity: 0.9; }
+            70% { transform: scale(2.2); opacity: 0; }
+            100% { transform: scale(2.2); opacity: 0; }
+        }
+        .ai-highlight-marker {
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .ai-highlight-ring {
+            position: absolute;
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            animation: pulseRing 1.6s infinite cubic-bezier(0.215, 0.61, 0.355, 1);
+        }
+
+        /* Индикатор печати ИИ */
+        .typing-dot {
+            animation: typingBounce 1.4s infinite ease-in-out both;
+        }
+        .typing-dot:nth-child(1) { animation-delay: -0.32s; }
+        .typing-dot:nth-child(2) { animation-delay: -0.16s; }
+        @keyframes typingBounce {
+            0%, 80%, 100% { transform: scale(0); }
+            40% { transform: scale(1); }
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-gis-950 dark:text-slate-100 font-sans antialiased overflow-x-hidden selection:bg-sky-500 selection:text-white">
+
+    <!-- Контейнер всплывающих уведомлений (Toast) -->
+    <div id="toast-container" class="fixed bottom-4 right-4 z-[9999] flex flex-col gap-2 pointer-events-none max-w-sm w-full px-4 sm:px-0"></div>
+
+    <!-- ========================================================================
+         ЕДИНАЯ ВЕРХНЯЯ НАВИГАЦИОННАЯ ПАНЕЛЬ (SAAS + WORKSPACE SWITCHER)
+         ======================================================================== -->
+    <header class="sticky top-0 z-40 bg-white/90 dark:bg-gis-950/90 backdrop-blur-md border-b border-slate-200 dark:border-slate-800/90">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+            <!-- Бренд и логотип -->
+            <button type="button" onclick="switchView('landing', 'hero')" class="flex items-center gap-3 text-left group focus:outline-none">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-500 to-emerald-500 flex items-center justify-center text-white shadow-lg shadow-sky-500/20 group-hover:scale-105 transition-transform shrink-0">
+                    <!-- Встроенный SVG-логотип геодезического прицела и глобуса -->
+                    <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="12" cy="12" r="9"/>
+                        <path d="M3.6 9h16.8M3.6 15h16.8"/>
+                        <path d="M12 3a14.5 14.5 0 0 0 0 18 14.5 14.5 0 0 0 0-18"/>
+                        <circle cx="12" cy="12" r="2" fill="currentColor"/>
+                    </svg>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <span class="font-extrabold text-lg tracking-tight leading-none">GeoVision <span class="text-sky-500">AI</span></span>
+                        <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-500/10 text-sky-600 dark:text-sky-400 border border-sky-500/20">
+                            ГИК 26-1 • КазГАСА
+                        </span>
+                    </div>
+                    <p class="text-[11px] text-slate-500 dark:text-slate-400 hidden sm:block">Web-ГИС & ИИ-аудит GeoJSON / KML</p>
+                </div>
+            </button>
+
+            <!-- Навигационные ссылки (Desktop) -->
+            <nav id="desktop-nav" class="hidden lg:flex items-center gap-1 text-xs xl:text-sm font-medium">
+                <button type="button" onclick="switchView('landing', 'problem')" class="nav-link px-3 py-2 rounded-lg text-slate-600 dark:text-slate-300 hover:text-sky-500 dark:hover:text-sky-400 hover:bg-slate-100 dark:hover:bg-slate-800/60 transition">
+                    О продукте
+                </button>
+                <button type="button" onclick="switchView('landing', 'features')" class="nav-link px-3 py-2 rounded-lg text-slate-600 dark:text-slate-300 hover:text-sky-500 dark:hover:text-sky-400 hover:bg-slate-100 dark:hover:bg-slate-800/60 transition">
+                    Возможности ИИ
+                </button>
+                <button type="button" onclick="switchView('landing', 'how-it-works')" class="nav-link px-3 py-2 rounded-lg text-slate-600 dark:text-slate-300 hover:text-sky-500 dark:hover:text-sky-400 hover:bg-slate-100 dark:hover:bg-slate-800/60 transition">
+                    Инструкция
+                </button>
+                <button type="button" onclick="switchView('landing', 'pricing')" class="nav-link px-3 py-2 rounded-lg text-slate-600 dark:text-slate-300 hover:text-sky-500 dark:hover:text-sky-400 hover:bg-slate-100 dark:hover:bg-slate-800/60 transition">
+                    Экономика и тарифы
+                </button>
+                <button type="button" onclick="switchView('landing', 'team')" class="nav-link px-3 py-2 rounded-lg text-slate-600 dark:text-slate-300 hover:text-sky-500 dark:hover:text-sky-400 hover:bg-slate-100 dark:hover:bg-slate-800/60 transition">
+                    Команда ГИК 26-1
+                </button>
+            </nav>
+
+            <!-- Кнопки переключения режима + тема -->
+            <div class="flex items-center gap-2">
+                <!-- Переключатель: Сайт / Рабочая станция -->
+                <div class="bg-slate-100 dark:bg-slate-800/90 p-1 rounded-xl border border-slate-200 dark:border-slate-700 flex items-center">
+                    <button id="mode-btn-landing" type="button" onclick="switchView('landing')"
+                        class="px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold transition bg-white dark:bg-gis-900 text-slate-900 dark:text-white shadow-sm">
+                        О платформе
+                    </button>
+                    <button id="mode-btn-workspace" type="button" onclick="switchView('workspace')"
+                        class="px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold transition text-slate-600 dark:text-slate-300 hover:text-sky-500 flex items-center gap-1.5">
+                        <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                        <span>Рабочая станция ГИС</span>
+                    </button>
+                </div>
+
+                <!-- Переключатель темы -->
+                <button id="btn-theme" type="button" title="Переключить тему (Тёмная / Светлая)"
+                    class="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 transition">
+                    <i data-lucide="sun" class="w-4 h-4 hidden dark:block text-amber-400"></i>
+                    <i data-lucide="moon" class="w-4 h-4 block dark:hidden text-slate-700"></i>
+                </button>
+
+                <!-- Мобильное меню -->
+                <button id="btn-mobile-menu" type="button" aria-label="Меню"
+                    class="lg:hidden p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                    <i data-lucide="menu" class="w-4 h-4"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- Выпадающее меню для мобильных устройств -->
+        <div id="mobile-nav" class="hidden lg:hidden border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-gis-900 px-4 py-3 space-y-1">
+            <button type="button" onclick="switchView('landing', 'problem')" class="block w-full text-left px-3 py-2 rounded-lg text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800">О продукте и проблеме</button>
+            <button type="button" onclick="switchView('landing', 'features')" class="block w-full text-left px-3 py-2 rounded-lg text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800">Возможности ИИ</button>
+            <button type="button" onclick="switchView('landing', 'how-it-works')" class="block w-full text-left px-3 py-2 rounded-lg text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800">Инструкция (4 шага)</button>
+            <button type="button" onclick="switchView('landing', 'pricing')" class="block w-full text-left px-3 py-2 rounded-lg text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800">Экономика и тарифы</button>
+            <button type="button" onclick="switchView('landing', 'team')" class="block w-full text-left px-3 py-2 rounded-lg text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800">Команда ГИК 26-1 (КазГАСА)</button>
+        </div>
+    </header>
+
+    <!-- ========================================================================
+         ЧАСТЬ 1: ПОЛНОЦЕННЫЙ SAAS-ЛЕНДИНГ ПЛАТФОРМЫ GEOVISION AI
+         ======================================================================== -->
+    <div id="view-landing" class="block">
+
+        <!-- 1. HERO SECTION -->
+        <section id="hero" class="relative overflow-hidden topo-pattern border-b border-slate-200 dark:border-slate-800/80">
+            <!-- Декоративное свечение -->
+            <div class="absolute -top-24 left-1/2 -translate-x-1/2 w-[680px] h-[340px] bg-sky-500/15 dark:bg-sky-500/10 blur-3xl rounded-full pointer-events-none"></div>
+
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 py-14 sm:py-20 lg:py-24 relative z-10">
+                <div class="grid lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+                    <!-- Левая колонка: Оффер и CTA -->
+                    <div class="lg:col-span-7 space-y-6 text-center lg:text-left">
+                        <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-sky-500/10 border border-sky-500/25 text-sky-600 dark:text-sky-400 text-xs font-semibold">
+                            <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                            <span>Экзаменационный проект по «Основам ИИ» • КазГАСА (ГИК 26-1)</span>
+                        </div>
+
+                        <h1 class="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight leading-[1.15]">
+                            Интеллектуальный веб-просмотрщик <span class="text-transparent bg-clip-text bg-gradient-to-r from-sky-400 to-emerald-400">GeoJSON и KML</span> для геодезистов и кадастра
+                        </h1>
+
+                        <p class="text-base sm:text-lg text-slate-600 dark:text-slate-300 max-w-2xl mx-auto lg:mx-0 leading-relaxed">
+                            Открывайте полевые съёмки прямо в браузере без установки тяжёлых QGIS и ArcGIS. Встроенный ИИ-геоаналитик за секунды находит дубликаты пикетов, выбросы высот Z, рассчитывает площади и отвечает на вопросы по координатам на русском языке.
+                        </p>
+
+                        <!-- Главные кнопки действия (CTA) -->
+                        <div class="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-3 pt-2">
+                            <button type="button" onclick="switchView('workspace')"
+                                class="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-6 py-3.5 rounded-2xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-sm sm:text-base shadow-xl shadow-sky-600/25 transition active:scale-95">
+                                <i data-lucide="map" class="w-5 h-5"></i>
+                                <span>Открыть ИИ-просмотрщик</span>
+                            </button>
+
+                            <label for="landing-file-upload"
+                                class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl bg-white dark:bg-slate-800/90 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-800 dark:text-white font-semibold text-sm sm:text-base border border-slate-200 dark:border-slate-700 shadow-sm cursor-pointer transition active:scale-95">
+                                <i data-lucide="upload-cloud" class="w-5 h-5 text-emerald-500"></i>
+                                <span>Загрузить GeoJSON / KML</span>
+                                <input id="landing-file-upload" type="file" accept=".geojson,.json,.kml" class="hidden">
+                            </label>
+                        </div>
+
+                        <!-- Ключевые метрики эффективности -->
+                        <div class="grid grid-cols-3 gap-3 sm:gap-6 pt-4 border-t border-slate-200/80 dark:border-slate-800">
+                            <div>
+                                <div class="text-xl sm:text-2xl font-extrabold font-mono text-sky-500">0 ₸ / 0 ГБ</div>
+                                <div class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Без установки на ПК</div>
+                            </div>
+                            <div>
+                                <div class="text-xl sm:text-2xl font-extrabold font-mono text-emerald-500">&lt; 3 сек</div>
+                                <div class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">ИИ-аудит координат</div>
+                            </div>
+                            <div>
+                                <div class="text-xl sm:text-2xl font-extrabold font-mono text-indigo-400">WGS 84</div>
+                                <div class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">EPSG:4326 + KML XML</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Правая колонка: Интерактивная превью-карточка станции -->
+                    <div class="lg:col-span-5">
+                        <div class="rounded-3xl bg-white dark:bg-gis-900 border border-slate-200 dark:border-slate-700/80 shadow-2xl overflow-hidden">
+                            <!-- Шапка окна превью -->
+                            <div class="px-4 py-3 bg-slate-100 dark:bg-slate-800/90 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between">
+                                <div class="flex items-center gap-1.5">
+                                    <span class="w-3 h-3 rounded-full bg-rose-500"></span>
+                                    <span class="w-3 h-3 rounded-full bg-amber-400"></span>
+                                    <span class="w-3 h-3 rounded-full bg-emerald-500"></span>
+                                    <span class="ml-2 text-xs font-mono text-slate-500 dark:text-slate-400">uchastok_14_astana.geojson</span>
+                                </div>
+                                <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-500/15 text-emerald-500">AI ACTIVE</span>
+                            </div>
+
+                            <!-- Схематическая векторная карта-превью (Inline SVG) -->
+                            <div class="p-5 space-y-4">
+                                <div class="relative rounded-2xl bg-slate-950 border border-slate-800 p-4 overflow-hidden">
+                                    <svg class="w-full h-44" viewBox="0 0 400 180" fill="none">
+                                        <!-- Координатная сетка -->
+                                        <g stroke="#1e293b" stroke-width="1">
+                                            <line x1="0" y1="36" x2="400" y2="36"/>
+                                            <line x1="0" y1="72" x2="400" y2="72"/>
+                                            <line x1="0" y1="108" x2="400" y2="108"/>
+                                            <line x1="0" y1="144" x2="400" y2="144"/>
+                                            <line x1="80" y1="0" x2="80" y2="180"/>
+                                            <line x1="160" y1="0" x2="160" y2="180"/>
+                                            <line x1="240" y1="0" x2="240" y2="180"/>
+                                            <line x1="320" y1="0" x2="320" y2="180"/>
+                                        </g>
+                                        <!-- Кадастровый полигон -->
+                                        <polygon points="85,35 305,40 315,140 78,136" fill="rgba(14,165,233,0.16)" stroke="#0ea5e9" stroke-width="2.5"/>
+                                        <!-- Опорные точки -->
+                                        <circle cx="85" cy="35" r="6" fill="#0ea5e9" stroke="#fff" stroke-width="2"/>
+                                        <circle cx="305" cy="40" r="6" fill="#10b981" stroke="#fff" stroke-width="2"/>
+                                        <circle cx="78" cy="136" r="6" fill="#0ea5e9" stroke="#fff" stroke-width="2"/>
+                                        <!-- Точка с аномалией высоты Z -->
+                                        <circle cx="315" cy="140" r="14" fill="rgba(244,63,94,0.28)"/>
+                                        <circle cx="315" cy="140" r="6.5" fill="#f43f5e" stroke="#fff" stroke-width="2"/>
+                                        <!-- Подписи -->
+                                        <text x="95" y="30" fill="#94a3b8" font-size="10" font-family="monospace">MZ-01 (Z: 348.2м)</text>
+                                        <text x="200" y="156" fill="#fda4af" font-size="10" font-family="monospace" font-weight="bold">⚠ MZ-03: Z = 1450.0м!</text>
+                                    </svg>
+                                </div>
+
+                                <!-- Карточка обнаруженной ИИ-диагностики -->
+                                <div class="rounded-2xl bg-rose-500/10 border border-rose-500/25 p-3.5 space-y-2">
+                                    <div class="flex items-center justify-between text-xs">
+                                        <span class="font-bold text-rose-500 flex items-center gap-1.5">
+                                            <i data-lucide="shield-alert" class="w-4 h-4"></i>
+                                            ИИ-аудит обнаружил 3 дефекта съёмки
+                                        </span>
+                                        <span class="font-mono text-[11px] text-slate-400">0.4 сек</span>
+                                    </div>
+                                    <p class="text-xs text-slate-600 dark:text-slate-300">
+                                        Найден дубликат пикета <strong>MZ-02-DUP</strong>, выброс отметки <strong>Z = 1450 м</strong> и пустой кадастровый номер.
+                                    </p>
+                                    <button type="button" onclick="launchDemoWithAudit()"
+                                        class="w-full py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition flex items-center justify-center gap-1.5">
+                                        <i data-lucide="play" class="w-3.5 h-3.5"></i>
+                                        <span>Запустить этот пример вживую на карте</span>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 2. PROBLEM & SOLUTION COMPARISON -->
+        <section id="problem" class="max-w-7xl mx-auto px-4 sm:px-6 py-16 sm:py-20">
+            <div class="text-center max-w-3xl mx-auto space-y-3 mb-12">
+                <span class="text-xs font-bold uppercase tracking-widest text-sky-500">Актуальность и задача по специальности</span>
+                <h2 class="text-2xl sm:text-3xl font-extrabold">Почему полевым инженерам и студентам нужен GeoVision AI?</h2>
+                <p class="text-sm sm:text-base text-slate-600 dark:text-slate-400">
+                    По результатам опроса студентов-геодезистов и кадастровых специалистов, 80% времени при камеральной проверке уходит на рутинный поиск ошибок в координатах и запуск тяжёлых программ.
+                </p>
+            </div>
+
+            <div class="grid md:grid-cols-2 gap-6 lg:gap-8">
+                <!-- Традиционный подход -->
+                <div class="rounded-3xl bg-white dark:bg-gis-900 border border-slate-200 dark:border-slate-800 p-6 sm:p-8 space-y-5">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-xl bg-rose-500/15 text-rose-500 flex items-center justify-center">
+                            <i data-lucide="x-octagon" class="w-5 h-5"></i>
+                        </div>
+                        <div>
+                            <h3 class="font-bold text-lg">Классические настольные ГИС</h3>
+                            <p class="text-xs text-slate-500">QGIS, ArcGIS, AutoCAD Civil 3D</p>
+                        </div>
+                    </div>
+                    <ul class="space-y-3.5 text-sm text-slate-600 dark:text-slate-300">
+                        <li class="flex items-start gap-2.5">
+                            <i data-lucide="minus-circle" class="w-4 h-4 text-rose-500 shrink-0 mt-0.5"></i>
+                            <span>Требуют установки дистрибутивов весом 3–10 ГБ и мощного компьютера.</span>
+                        </li>
+                        <li class="flex items-start gap-2.5">
+                            <i data-lucide="minus-circle" class="w-4 h-4 text-rose-500 shrink-0 mt-0.5"></i>
+                            <span>Невозможно быстро открыть KML/GeoJSON с телефона или чужого ноутбука в поле.</span>
+                        </li>
+                        <li class="flex items-start gap-2.5">
+                            <i data-lucide="minus-circle" class="w-4 h-4 text-rose-500 shrink-0 mt-0.5"></i>
+                            <span>Поиск дубликатов точек и сбоев высоты Z выполняется вручную по таблицам.</span>
+                        </li>
+                        <li class="flex items-start gap-2.5">
+                            <i data-lucide="minus-circle" class="w-4 h-4 text-rose-500 shrink-0 mt-0.5"></i>
+                            <span>Высокий порог входа для студентов младших курсов и заказчиков.</span>
+                        </li>
+                    </ul>
+                </div>
+
+                <!-- Решение GeoVision AI -->
+                <div class="rounded-3xl bg-gradient-to-b from-sky-500/10 to-emerald-500/5 dark:from-sky-950/50 dark:to-gis-900 border-2 border-sky-500/40 p-6 sm:p-8 space-y-5 shadow-xl shadow-sky-500/5">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-xl bg-emerald-500/20 text-emerald-500 flex items-center justify-center">
+                            <i data-lucide="check-circle-2" class="w-5 h-5"></i>
+                        </div>
+                        <div>
+                            <h3 class="font-bold text-lg">Платформа GeoVision AI</h3>
+                            <p class="text-xs text-sky-500 font-semibold">Браузерный Web-ГИС + ИИ-геоаналитик</p>
+                        </div>
+                    </div>
+                    <ul class="space-y-3.5 text-sm text-slate-700 dark:text-slate-200">
+                        <li class="flex items-start gap-2.5">
+                            <i data-lucide="check" class="w-4 h-4 text-emerald-500 shrink-0 mt-0.5"></i>
+                            <span>Мгновенный запуск в любом браузере (ПК, планшет, смартфон) по ссылке.</span>
+                        </li>
+                        <li class="flex items-start gap-2.5">
+                            <i data-lucide="check" class="w-4 h-4 text-emerald-500 shrink-0 mt-0.5"></i>
+                            <span>Встроенный XML-парсер KML и GeoJSON с переключением карт (OSM, Спутник, Топо).</span>
+                        </li>
+                        <li class="flex items-start gap-2.5">
+                            <i data-lucide="check" class="w-4 h-4 text-emerald-500 shrink-0 mt-0.5"></i>
+                            <span>Автоматический ИИ-аудит аномалий с подсветкой дефектов на карте и исправлением в 1 клик.</span>
+                        </li>
+                        <li class="flex items-start gap-2.5">
+                            <i data-lucide="check" class="w-4 h-4 text-emerald-500 shrink-0 mt-0.5"></i>
+                            <span>Диалоговый ИИ-помощник: фильтрация точек и генерация технического отчёта на русском языке.</span>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </section>
+
+        <!-- 3. 4 CORE AI CAPABILITIES -->
+        <section id="features" class="bg-white dark:bg-gis-900/60 border-y border-slate-200 dark:border-slate-800/80 py-16 sm:py-20">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6">
+                <div class="text-center max-w-3xl mx-auto space-y-3 mb-12">
+                    <span class="text-xs font-bold uppercase tracking-widest text-emerald-500">Ядро искусственного интеллекта</span>
+                    <h2 class="text-2xl sm:text-3xl font-extrabold">4 связанные ИИ-функции в одном рабочем сценарии</h2>
+                    <p class="text-sm sm:text-base text-slate-600 dark:text-slate-400">
+                        ИИ не просто пересылает текст в чат, а работает напрямую со структурой координат, высотами Z и атрибутами геообъектов.
+                    </p>
+                </div>
+
+                <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-6">
+                    <!-- Функция 1 -->
+                    <div class="rounded-2xl bg-slate-50 dark:bg-gis-900 border border-slate-200 dark:border-slate-800 p-6 flex flex-col justify-between hover:border-rose-500/50 transition group">
+                        <div class="space-y-3">
+                            <div class="w-11 h-11 rounded-xl bg-rose-500/15 text-rose-500 flex items-center justify-center group-hover:scale-110 transition-transform">
+                                <i data-lucide="shield-alert" class="w-6 h-6"></i>
+                            </div>
+                            <h3 class="font-bold text-base">1. ИИ-аудит геоданных</h3>
+                            <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                                Выявляет дубликаты координат пикетов, аномальные скачки высоты Z методом медианного анализа и пропущенные кадастровые номера.
+                            </p>
+                        </div>
+                        <button type="button" onclick="launchDemoWithAudit()" class="mt-5 text-xs font-bold text-rose-500 hover:underline flex items-center gap-1">
+                            <span>Проверить на примере</span>
+                            <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </div>
+
+                    <!-- Функция 2 -->
+                    <div class="rounded-2xl bg-slate-50 dark:bg-gis-900 border border-slate-200 dark:border-slate-800 p-6 flex flex-col justify-between hover:border-emerald-500/50 transition group">
+                        <div class="space-y-3">
+                            <div class="w-11 h-11 rounded-xl bg-emerald-500/15 text-emerald-500 flex items-center justify-center group-hover:scale-110 transition-transform">
+                                <i data-lucide="compass" class="w-6 h-6"></i>
+                            </div>
+                            <h3 class="font-bold text-base">2. Геодезический калькулятор</h3>
+                            <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                                Мгновенно вычисляет сферическую площадь участка (в га и м²), периметр контура, максимальный базис между точками и статистику высот.
+                            </p>
+                        </div>
+                        <button type="button" onclick="switchView('workspace')" class="mt-5 text-xs font-bold text-emerald-500 hover:underline flex items-center gap-1">
+                            <span>Открыть расчёты</span>
+                            <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </div>
+
+                    <!-- Функция 3 -->
+                    <div class="rounded-2xl bg-slate-50 dark:bg-gis-900 border border-slate-200 dark:border-slate-800 p-6 flex flex-col justify-between hover:border-sky-500/50 transition group">
+                        <div class="space-y-3">
+                            <div class="w-11 h-11 rounded-xl bg-sky-500/15 text-sky-500 flex items-center justify-center group-hover:scale-110 transition-transform">
+                                <i data-lucide="message-square-code" class="w-6 h-6"></i>
+                            </div>
+                            <h3 class="font-bold text-base">3. ИИ-помощник на русском</h3>
+                            <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                                Понимает запросы вида «Покажи точки выше 350 м», подсвечивает нужные маркеры пульсирующими кольцами и объясняет структуру слоя.
+                            </p>
+                        </div>
+                        <button type="button" onclick="switchView('workspace')" class="mt-5 text-xs font-bold text-sky-500 hover:underline flex items-center gap-1">
+                            <span>Задать вопрос ИИ</span>
+                            <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </div>
+
+                    <!-- Функция 4 -->
+                    <div class="rounded-2xl bg-slate-50 dark:bg-gis-900 border border-slate-200 dark:border-slate-800 p-6 flex flex-col justify-between hover:border-indigo-500/50 transition group">
+                        <div class="space-y-3">
+                            <div class="w-11 h-11 rounded-xl bg-indigo-500/15 text-indigo-400 flex items-center justify-center group-hover:scale-110 transition-transform">
+                                <i data-lucide="file-check-2" class="w-6 h-6"></i>
+                            </div>
+                            <h3 class="font-bold text-base">4. Автоочистка и экспорт</h3>
+                            <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                                Удаляет дубликаты, нормализует выбросы высот, формирует текстовое резюме по участку и выгружает валидный файл GeoJSON.
+                            </p>
+                        </div>
+                        <button type="button" onclick="switchView('workspace')" class="mt-5 text-xs font-bold text-indigo-400 hover:underline flex items-center gap-1">
+                            <span>Перейти к экспорту</span>
+                            <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 4. HOW IT WORKS / ИНСТРУКЦИЯ (4 ШАГА) -->
+        <section id="how-it-works" class="max-w-7xl mx-auto px-4 sm:px-6 py-16 sm:py-20">
+            <div class="text-center max-w-3xl mx-auto space-y-3 mb-12">
+                <span class="text-xs font-bold uppercase tracking-widest text-sky-500">Сценарий пользователя</span>
+                <h2 class="text-2xl sm:text-3xl font-extrabold">Как работать в GeoVision AI: 4 простых шага</h2>
+            </div>
+
+            <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-6">
+                <div class="rounded-2xl bg-white dark:bg-gis-900 border border-slate-200 dark:border-slate-800 p-6 relative">
+                    <div class="w-8 h-8 rounded-full bg-sky-600 text-white font-bold text-sm flex items-center justify-center mb-4">1</div>
+                    <h3 class="font-bold text-base mb-1.5">Загрузка файла</h3>
+                    <p class="text-xs text-slate-600 dark:text-slate-400">Перетащите файл <code class="font-mono text-sky-500">.geojson</code> или <code class="font-mono text-sky-500">.kml</code> на карту или выберите один из 3 инженерных датасетов.</p>
+                </div>
+
+                <div class="rounded-2xl bg-white dark:bg-gis-900 border border-slate-200 dark:border-slate-800 p-6 relative">
+                    <div class="w-8 h-8 rounded-full bg-sky-600 text-white font-bold text-sm flex items-center justify-center mb-4">2</div>
+                    <h3 class="font-bold text-base mb-1.5">Визуализация слоёв</h3>
+                    <p class="text-xs text-slate-600 dark:text-slate-400">Изучите точки, трассы и контуры на спутниковой или топографической подложке, сверьте атрибуты в таблице.</p>
+                </div>
+
+                <div class="rounded-2xl bg-white dark:bg-gis-900 border border-slate-200 dark:border-slate-800 p-6 relative">
+                    <div class="w-8 h-8 rounded-full bg-sky-600 text-white font-bold text-sm flex items-center justify-center mb-4">3</div>
+                    <h3 class="font-bold text-base mb-1.5">ИИ-анализ и очистка</h3>
+                    <p class="text-xs text-slate-600 dark:text-slate-400">Запустите «Аудит ошибок» в 1 клик, исправьте дубликаты и выбросы высот Z или задайте вопрос в ИИ-чате.</p>
+                </div>
+
+                <div class="rounded-2xl bg-white dark:bg-gis-900 border border-slate-200 dark:border-slate-800 p-6 relative">
+                    <div class="w-8 h-8 rounded-full bg-emerald-600 text-white font-bold text-sm flex items-center justify-center mb-4">4</div>
+                    <h3 class="font-bold text-base mb-1.5">Экспорт результата</h3>
+                    <p class="text-xs text-slate-600 dark:text-slate-400">Получите готовое техническое резюме по участку и скачайте очищенный <code class="font-mono text-emerald-500">.geojson</code> для дальнейшей работы.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- 5. ECONOMICS & PRICING / МОДЕЛЬ И ЭФФЕКТ -->
+        <section id="pricing" class="bg-white dark:bg-gis-900/60 border-y border-slate-200 dark:border-slate-800/80 py-16 sm:py-20">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6">
+                <div class="text-center max-w-3xl mx-auto space-y-3 mb-12">
+                    <span class="text-xs font-bold uppercase tracking-widest text-amber-500">Экономический эффект и монетизация</span>
+                    <h2 class="text-2xl sm:text-3xl font-extrabold">Тарифы и расчёт эффективности внедрения</h2>
+                    <p class="text-sm sm:text-base text-slate-600 dark:text-slate-400">
+                        Сокращение времени камеральной проверки одной полевой съёмки с 35 минут до 2 минут (экономия <strong>94% времени</strong> инженера).
+                    </p>
+                </div>
+
+                <div class="grid md:grid-cols-3 gap-6 lg:gap-8 mb-10">
+                    <!-- Тариф 1: Student / Field -->
+                    <div class="rounded-3xl bg-slate-50 dark:bg-gis-900 border border-slate-200 dark:border-slate-800 p-6 sm:p-8 flex flex-col justify-between">
+                        <div class="space-y-4">
+                            <div class="inline-block px-3 py-1 rounded-full text-xs font-bold bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300">Freemium</div>
+                            <div>
+                                <div class="text-3xl font-extrabold">0 ₸ <span class="text-xs font-normal text-slate-500">/ навсегда</span></div>
+                                <p class="text-xs text-slate-500 mt-1">Для студентов вузов и экспресс-просмотра</p>
+                            </div>
+                            <ul class="space-y-2.5 text-xs sm:text-sm text-slate-600 dark:text-slate-300 pt-2">
+                                <li class="flex items-center gap-2"><i data-lucide="check" class="w-4 h-4 text-emerald-500"></i> Просмотр GeoJSON и KML до 5 МБ</li>
+                                <li class="flex items-center gap-2"><i data-lucide="check" class="w-4 h-4 text-emerald-500"></i> 3 базовые подложки (OSM, Спутник, Топо)</li>
+                                <li class="flex items-center gap-2"><i data-lucide="check" class="w-4 h-4 text-emerald-500"></i> Базовый аудит дубликатов и высот</li>
+                            </ul>
+                        </div>
+                        <button type="button" onclick="switchView('workspace')" class="mt-6 w-full py-2.5 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-xs sm:text-sm font-bold transition">
+                            Начать бесплатно
+                        </button>
+                    </div>
+
+                    <!-- Тариф 2: Pro Engineer -->
+                    <div class="rounded-3xl bg-white dark:bg-gis-900 border-2 border-sky-500 p-6 sm:p-8 flex flex-col justify-between shadow-2xl shadow-sky-500/10 relative">
+                        <span class="absolute -top-3 right-6 px-3 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-sky-500 text-white">Рекомендуемый</span>
+                        <div class="space-y-4">
+                            <div class="inline-block px-3 py-1 rounded-full text-xs font-bold bg-sky-500/15 text-sky-500">Pro Инженер</div>
+                            <div>
+                                <div class="text-3xl font-extrabold">4 900 ₸ <span class="text-xs font-normal text-slate-500">/ мес</span></div>
+                                <p class="text-xs text-slate-500 mt-1">Для кадастровых инженеров и геодезистов</p>
+                            </div>
+                            <ul class="space-y-2.5 text-xs sm:text-sm text-slate-700 dark:text-slate-200 pt-2">
+                                <li class="flex items-center gap-2"><i data-lucide="check" class="w-4 h-4 text-sky-500"></i> Файлы до 100 МБ без ограничений</li>
+                                <li class="flex items-center gap-2"><i data-lucide="check" class="w-4 h-4 text-sky-500"></i> Безлимитный ИИ-геоаналитик (Gemini)</li>
+                                <li class="flex items-center gap-2"><i data-lucide="check" class="w-4 h-4 text-sky-500"></i> Автоочистка и генерация ведомостей</li>
+                                <li class="flex items-center gap-2"><i data-lucide="check" class="w-4 h-4 text-sky-500"></i> Поддержка местных СК (МСК / Балтийская)</li>
+                            </ul>
+                        </div>
+                        <button type="button" onclick="switchView('workspace')" class="mt-6 w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs sm:text-sm font-bold shadow-lg shadow-sky-600/25 transition">
+                            Попробовать Pro в демо
+                        </button>
+                    </div>
+
+                    <!-- Тариф 3: Enterprise Bureau -->
+                    <div class="rounded-3xl bg-slate-50 dark:bg-gis-900 border border-slate-200 dark:border-slate-800 p-6 sm:p-8 flex flex-col justify-between">
+                        <div class="space-y-4">
+                            <div class="inline-block px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-500">Бюро / Вуз</div>
+                            <div>
+                                <div class="text-3xl font-extrabold">29 000 ₸ <span class="text-xs font-normal text-slate-500">/ мес</span></div>
+                                <p class="text-xs text-slate-500 mt-1">Для проектных организаций и кафедр</p>
+                            </div>
+                            <ul class="space-y-2.5 text-xs sm:text-sm text-slate-600 dark:text-slate-300 pt-2">
+                                <li class="flex items-center gap-2"><i data-lucide="check" class="w-4 h-4 text-emerald-500"></i> До 15 рабочих мест в команде</li>
+                                <li class="flex items-center gap-2"><i data-lucide="check" class="w-4 h-4 text-emerald-500"></i> REST API для интеграции с 1С и ГИС</li>
+                                <li class="flex items-center gap-2"><i data-lucide="check" class="w-4 h-4 text-emerald-500"></i> Единый облачный архив полевых съёмок</li>
+                            </ul>
+                        </div>
+                        <button type="button" onclick="showToast('Заявка на корпоративный доступ демо-версии активна!', 'info')" class="mt-6 w-full py-2.5 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-xs sm:text-sm font-bold transition">
+                            Запросить API-доступ
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Блок Unit-экономики для комиссии -->
+                <div class="rounded-2xl bg-slate-100 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 p-4 sm:p-5 grid sm:grid-cols-4 gap-4 text-center">
+                    <div>
+                        <div class="text-xs text-slate-500">Расход на LLM API</div>
+                        <div class="text-base font-bold font-mono text-sky-500">~180 ₸ / юзер</div>
+                    </div>
+                    <div>
+                        <div class="text-xs text-slate-500">Хостинг и карты</div>
+                        <div class="text-base font-bold font-mono text-emerald-500">~120 ₸ / юзер</div>
+                    </div>
+                    <div>
+                        <div class="text-xs text-slate-500">Маржинальность Pro</div>
+                        <div class="text-base font-bold font-mono text-amber-500">~93%</div>
+                    </div>
+                    <div>
+                        <div class="text-xs text-slate-500">Окупаемость для бюро</div>
+                        <div class="text-base font-bold font-mono text-indigo-400">с 1-го объекта</div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 6. TEAM SECTION (КОМАНДА ГИК 26-1, КАЗГАСА) -->
+        <section id="team" class="max-w-7xl mx-auto px-4 sm:px-6 py-16 sm:py-20">
+            <div class="text-center max-w-3xl mx-auto space-y-3 mb-12">
+                <span class="text-xs font-bold uppercase tracking-widest text-sky-500">Паспорт команды проекта</span>
+                <h2 class="text-2xl sm:text-3xl font-extrabold">Команда GeoVision AI — Группа ГИК 26-1</h2>
+                <p class="text-sm sm:text-base text-slate-600 dark:text-slate-400">
+                    Казахская головная архитектурно-строительная академия (КазГАСА) • Специальность «Геодезия и картография»
+                </p>
+            </div>
+
+            <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-6">
+                <!-- Участник 1 -->
+                <div class="rounded-2xl bg-white dark:bg-gis-900 border border-slate-200 dark:border-slate-800 p-6 space-y-3 relative">
+                    <span class="absolute top-4 right-4 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-500 border border-amber-500/30">
+                        Капитан
+                    </span>
+                    <div class="w-12 h-12 rounded-2xl bg-sky-500/15 text-sky-500 font-extrabold text-base flex items-center justify-center">
+                        ЫМ
+                    </div>
+                    <div>
+                        <h3 class="font-bold text-base leading-snug">Ыскакнаби Мухаммед Бейисулы</h3>
+                        <p class="text-xs font-semibold text-sky-500 mt-1">Руководитель проекта</p>
+                    </div>
+                    <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                        Постановка проблемы, интервью с пользователями, план работ, разделы 1–3 документации, координация и сдача КТ.
+                    </p>
+                </div>
+
+                <!-- Участник 2 -->
+                <div class="rounded-2xl bg-white dark:bg-gis-900 border border-slate-200 dark:border-slate-800 p-6 space-y-3">
+                    <div class="w-12 h-12 rounded-2xl bg-emerald-500/15 text-emerald-500 font-extrabold text-base flex items-center justify-center">
+                        ТМ
+                    </div>
+                    <div>
+                        <h3 class="font-bold text-base leading-snug">Тлеулин Мадияр Кайратович</h3>
+                        <p class="text-xs font-semibold text-emerald-500 mt-1">ИИ-инженер и аналитик данных</p>
+                    </div>
+                    <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                        Настройка LLM API (Gemini), системные промпты для геоанализа, алгоритмы поиска аномалий и тестирование точности ответов.
+                    </p>
+                </div>
+
+                <!-- Участник 3 -->
+                <div class="rounded-2xl bg-white dark:bg-gis-900 border border-slate-200 dark:border-slate-800 p-6 space-y-3">
+                    <div class="w-12 h-12 rounded-2xl bg-indigo-500/15 text-indigo-400 font-extrabold text-base flex items-center justify-center">
+                        ПА
+                    </div>
+                    <div>
+                        <h3 class="font-bold text-base leading-snug">Пестерев Андрей Вячеславович</h3>
+                        <p class="text-xs font-semibold text-indigo-400 mt-1">Разработчик прототипа</p>
+                    </div>
+                    <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                        Архитектура веб-приложения, интеграция интерактивной карты Leaflet.js, парсинг GeoJSON/KML и экспорт слоёв.
+                    </p>
+                </div>
+
+                <!-- Участник 4 -->
+                <div class="rounded-2xl bg-white dark:bg-gis-900 border border-slate-200 dark:border-slate-800 p-6 space-y-3">
+                    <div class="w-12 h-12 rounded-2xl bg-rose-500/15 text-rose-400 font-extrabold text-base flex items-center justify-center">
+                        ОА
+                    </div>
+                    <div>
+                        <h3 class="font-bold text-base leading-snug">Олесова Арьяна Валентиновна</h3>
+                        <p class="text-xs font-semibold text-rose-400 mt-1">Дизайнер и спикер</p>
+                    </div>
+                    <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                        UX/UI-дизайн интерфейса, оформление документации, подготовка презентации, запись демо-видео и выступление на защите.
+                    </p>
+                </div>
+            </div>
+        </section>
+
+        <!-- FOOTER -->
+        <footer class="border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-gis-900 py-8">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500 dark:text-slate-400">
+                <div class="flex items-center gap-2">
+                    <span class="font-bold text-slate-800 dark:text-slate-200">GeoVision AI</span>
+                    <span>•</span>
+                    <span>Экзаменационный проект по дисциплине «Основы искусственного интеллекта», КазГАСА, 2026</span>
+                </div>
+                <button type="button" onclick="switchView('workspace')" class="font-semibold text-sky-500 hover:underline">
+                    Перейти в рабочую станцию ГИС →
+                </button>
+            </div>
+        </footer>
+    </div>
+
+    <!-- ========================================================================
+         ЧАСТЬ 2: ПОЛНОЭКРАННАЯ РАБОЧАЯ СТАНЦИЯ WEB-ГИС + ИИ-ПОМОЩНИК
+         ======================================================================== -->
+    <div id="view-workspace" class="hidden flex-col lg:h-[calc(100vh-4rem)] lg:overflow-hidden">
+
+        <!-- Инструментальная панель рабочей станции -->
+        <div class="bg-white dark:bg-gis-900 border-b border-slate-200 dark:border-slate-800 px-3 sm:px-5 py-2 flex flex-wrap items-center justify-between gap-2 shrink-0 z-20">
+            <div class="flex flex-wrap items-center gap-2">
+                <!-- Селектор 3 предустановленных датасетов -->
+                <div class="relative">
+                    <select id="dataset-selector" aria-label="Выбор набора геоданных"
+                        class="appearance-none bg-slate-100 dark:bg-slate-800 hover:bg-slate-200/80 dark:hover:bg-slate-700/80 text-xs sm:text-sm font-medium rounded-xl pl-3 pr-8 py-2 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-sky-500 transition cursor-pointer max-w-[240px] sm:max-w-sm truncate">
+                        <option value="cadastre">1. Кадастровая съёмка: Участок №14 (Астана) [с аномалиями]</option>
+                        <option value="ggs">2. Пункты ГГС и нивелирная сеть (Алматы)</option>
+                        <option value="utilities">3. Инженерные сети и трасса ЛЭП</option>
+                    </select>
+                    <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                </div>
+
+                <!-- Кнопка импорта GeoJSON / KML -->
+                <label for="workspace-file-upload" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-sky-600 hover:bg-sky-500 text-white shadow-sm cursor-pointer transition active:scale-95">
+                    <i data-lucide="upload" class="w-4 h-4"></i>
+                    <span>Импорт GeoJSON/KML</span>
+                    <input id="workspace-file-upload" type="file" accept=".geojson,.json,.kml" class="hidden">
+                </label>
+
+                <!-- Кнопка экспорта очищенного GeoJSON -->
+                <button id="btn-export" type="button"
+                    class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition active:scale-95">
+                    <i data-lucide="download" class="w-4 h-4 text-emerald-500"></i>
+                    <span>Экспорт GeoJSON</span>
+                </button>
+            </div>
+
+            <!-- Сводные метрики активного слоя -->
+            <div class="flex flex-wrap items-center gap-2 sm:gap-3 text-xs">
+                <div class="px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200/70 dark:border-slate-700/70 flex items-center gap-1.5">
+                    <span class="text-slate-500">Объектов:</span>
+                    <span id="metric-count" class="font-bold font-mono">0</span>
+                </div>
+                <div class="px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200/70 dark:border-slate-700/70 flex items-center gap-1.5">
+                    <span class="text-slate-500">Площадь:</span>
+                    <span id="metric-area" class="font-bold font-mono">0.00 га</span>
+                </div>
+                <div class="hidden sm:flex px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200/70 dark:border-slate-700/70 items-center gap-1.5">
+                    <span class="text-slate-500">Высота Z:</span>
+                    <span id="metric-elevation" class="font-bold font-mono">—</span>
+                </div>
+                <div class="px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200/70 dark:border-slate-700/70 flex items-center gap-1.5">
+                    <span class="text-slate-500">Качество:</span>
+                    <span id="metric-quality" class="font-bold font-mono text-amber-500">100%</span>
+                </div>
+                <!-- Настройка опционального API-ключа Gemini -->
+                <button id="btn-api-settings" type="button" title="Настройки Gemini API"
+                    class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 transition">
+                    <i data-lucide="key-round" class="w-4 h-4"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- Рабочая сетка: Карта + Таблица слева | ИИ-геоаналитик справа -->
+        <div class="flex-1 flex flex-col lg:flex-row lg:overflow-hidden relative">
+
+            <!-- Левая часть: Интерактивная карта + Таблица атрибутов -->
+            <div class="flex-1 flex flex-col min-w-0 lg:overflow-hidden">
+
+                <!-- Контейнер карты Leaflet с поддержкой Drag & Drop -->
+                <div id="map-dropzone" class="relative flex-1 min-h-[380px] sm:min-h-[430px] lg:min-h-0 bg-slate-200 dark:bg-slate-900">
+                    <div id="map" class="w-full h-full z-10"></div>
+
+                    <!-- Оверлей Drag-and-Drop -->
+                    <div id="drop-overlay" class="hidden absolute inset-3 z-30 rounded-2xl border-2 border-dashed border-sky-500 bg-slate-950/85 backdrop-blur-sm flex flex-col items-center justify-center text-white pointer-events-none">
+                        <div class="w-14 h-14 rounded-2xl bg-sky-500/20 flex items-center justify-center mb-3">
+                            <i data-lucide="file-up" class="w-8 h-8 text-sky-400"></i>
+                        </div>
+                        <p class="text-base font-bold">Отпустите файл GeoJSON или KML для импорта</p>
+                        <p class="text-xs text-slate-300 mt-1">Поддерживаются стандарты WGS 84 / EPSG:4326</p>
+                    </div>
+
+                    <!-- Кнопки управления видом карты (слева сверху) -->
+                    <div class="absolute top-3 left-14 z-20 flex flex-wrap items-center gap-1.5">
+                        <button id="btn-fit-bounds" type="button"
+                            class="px-2.5 py-1.5 rounded-xl bg-white/95 dark:bg-gis-900/95 backdrop-blur shadow-md border border-slate-200 dark:border-slate-700 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-1.5 transition">
+                            <i data-lucide="scan" class="w-3.5 h-3.5 text-sky-500"></i>
+                            <span>Весь слой</span>
+                        </button>
+                        <button id="btn-clear-highlight" type="button"
+                            class="hidden px-2.5 py-1.5 rounded-xl bg-rose-600 text-white shadow-md text-xs font-semibold hover:bg-rose-500 flex items-center gap-1.5 transition">
+                            <i data-lucide="x-circle" class="w-3.5 h-3.5"></i>
+                            <span>Сбросить фильтр ИИ</span>
+                        </button>
+                    </div>
+
+                    <!-- Переключатель 3 базовых карт (справа сверху) -->
+                    <div class="absolute top-3 right-3 z-20 bg-white/95 dark:bg-gis-900/95 backdrop-blur rounded-xl p-1 shadow-md border border-slate-200 dark:border-slate-700 flex items-center gap-1 text-xs">
+                        <button data-basemap="osm" class="basemap-btn px-2.5 py-1 rounded-lg font-semibold bg-sky-500 text-white transition">OSM Карта</button>
+                        <button data-basemap="satellite" class="basemap-btn px-2.5 py-1 rounded-lg font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">Спутник</button>
+                        <button data-basemap="topo" class="basemap-btn px-2.5 py-1 rounded-lg font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">Топо</button>
+                    </div>
+
+                    <!-- Координаты курсора WGS 84 в реальном времени (снизу слева) -->
+                    <div class="absolute bottom-3 left-3 z-20 bg-white/95 dark:bg-gis-900/95 backdrop-blur px-3 py-1.5 rounded-xl shadow-md border border-slate-200 dark:border-slate-700 text-[11px] font-mono flex items-center gap-3 text-slate-700 dark:text-slate-300">
+                        <span class="text-sky-500 font-bold">WGS 84 (EPSG:4326)</span>
+                        <span id="cursor-coords">Широта: 51.12920° • Долгота: 71.42960°</span>
+                    </div>
+                </div>
+
+                <!-- Нижняя выдвижная панель: Таблица атрибутов и Журнал аномалий -->
+                <div class="h-60 sm:h-64 bg-white dark:bg-gis-900 border-t border-slate-200 dark:border-slate-800 flex flex-col shrink-0 z-20">
+                    <div class="px-4 py-2 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 bg-slate-50/80 dark:bg-slate-900/90">
+                        <div class="flex items-center gap-2">
+                            <button id="tab-attributes" type="button" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-sky-500/15 text-sky-600 dark:text-sky-400">
+                                Таблица атрибутов (<span id="attr-count">0</span>)
+                            </button>
+                            <button id="tab-anomalies" type="button" class="px-2.5 py-1 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-200/60 dark:hover:bg-slate-800 flex items-center gap-1.5">
+                                <span>Журнал аномалий ИИ</span>
+                                <span id="anomaly-badge" class="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-rose-500/15 text-rose-500">0</span>
+                            </button>
+                        </div>
+
+                        <div class="flex items-center gap-2">
+                            <div class="relative">
+                                <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2"></i>
+                                <input id="table-search" type="text" placeholder="Поиск по объектам..."
+                                    class="pl-8 pr-3 py-1 rounded-lg text-xs bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-1 focus:ring-sky-500 w-36 sm:w-48">
+                            </div>
+                            <button id="btn-fix-anomalies" type="button" class="hidden px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white flex items-center gap-1 transition shadow-sm">
+                                <i data-lucide="wand-2" class="w-3.5 h-3.5"></i>
+                                <span>Исправить аномалии автоматически</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Таблица атрибутов -->
+                    <div id="panel-attributes" class="flex-1 overflow-auto">
+                        <table class="w-full text-left border-collapse text-xs">
+                            <thead id="attr-thead" class="sticky top-0 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 uppercase text-[10px] tracking-wider z-10"></thead>
+                            <tbody id="attr-tbody" class="divide-y divide-slate-200/70 dark:divide-slate-800 font-mono"></tbody>
+                        </table>
+                    </div>
+
+                    <!-- Журнал аномалий -->
+                    <div id="panel-anomalies" class="hidden flex-1 overflow-auto p-3 space-y-2"></div>
+                </div>
+            </div>
+
+            <!-- Правая боковая панель: ИИ-Геоаналитик -->
+            <aside class="w-full lg:w-[410px] xl:w-[440px] bg-white dark:bg-gis-900 border-t lg:border-t-0 lg:border-l border-slate-200 dark:border-slate-800 flex flex-col shrink-0 z-20 h-[540px] lg:h-auto">
+
+                <!-- Шапка ИИ-аналитика -->
+                <div class="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-gradient-to-r from-sky-500/10 via-transparent to-emerald-500/10">
+                    <div class="flex items-center gap-2.5">
+                        <div class="w-8 h-8 rounded-xl bg-sky-500/20 border border-sky-500/30 flex items-center justify-center text-sky-500">
+                            <i data-lucide="sparkles" class="w-4 h-4"></i>
+                        </div>
+                        <div>
+                            <h2 class="text-sm font-bold leading-tight flex items-center gap-1.5">
+                                ИИ-Геоаналитик GeoVision
+                                <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" title="ИИ-модуль активен"></span>
+                            </h2>
+                            <p class="text-[11px] text-slate-500 dark:text-slate-400">Gemini 3 Flash + Spatial Audit Engine</p>
+                        </div>
+                    </div>
+                    <button id="btn-clear-chat" type="button" title="Очистить чат"
+                        class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+                        <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                    </button>
+                </div>
+
+                <!-- 3 кнопки основных ИИ-функций -->
+                <div class="p-3 border-b border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50 space-y-2">
+                    <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 flex items-center justify-between">
+                        <span>Инструменты ИИ-анализа</span>
+                        <span class="text-sky-500">1 клик</span>
+                    </div>
+                    <div class="grid grid-cols-3 gap-1.5">
+                        <button type="button" data-action="audit"
+                            class="ai-tool-btn p-2 rounded-xl bg-white dark:bg-slate-800 hover:bg-sky-50 dark:hover:bg-slate-700/80 border border-slate-200 dark:border-slate-700 text-left transition group shadow-sm">
+                            <i data-lucide="shield-alert" class="w-4 h-4 text-rose-500 mb-1 group-hover:scale-110 transition-transform"></i>
+                            <div class="text-[11px] font-bold leading-tight">ИИ-аудит</div>
+                            <div class="text-[9px] text-slate-400 mt-0.5">Поиск ошибок</div>
+                        </button>
+
+                        <button type="button" data-action="spatial"
+                            class="ai-tool-btn p-2 rounded-xl bg-white dark:bg-slate-800 hover:bg-sky-50 dark:hover:bg-slate-700/80 border border-slate-200 dark:border-slate-700 text-left transition group shadow-sm">
+                            <i data-lucide="compass" class="w-4 h-4 text-emerald-500 mb-1 group-hover:scale-110 transition-transform"></i>
+                            <div class="text-[11px] font-bold leading-tight">Гео-расчёт</div>
+                            <div class="text-[9px] text-slate-400 mt-0.5">Площадь и Z</div>
+                        </button>
+
+                        <button type="button" data-action="report"
+                            class="ai-tool-btn p-2 rounded-xl bg-white dark:bg-slate-800 hover:bg-sky-50 dark:hover:bg-slate-700/80 border border-slate-200 dark:border-slate-700 text-left transition group shadow-sm">
+                            <i data-lucide="file-text" class="w-4 h-4 text-sky-500 mb-1 group-hover:scale-110 transition-transform"></i>
+                            <div class="text-[11px] font-bold leading-tight">Тех. отчёт</div>
+                            <div class="text-[9px] text-slate-400 mt-0.5">Сводка слоя</div>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Лента сообщений чата -->
+                <div id="chat-messages" class="flex-1 overflow-y-auto p-4 space-y-3 text-xs sm:text-[13px]"></div>
+
+                <!-- Быстрые запросы (Чипы) -->
+                <div class="px-3 py-2 border-t border-slate-200/70 dark:border-slate-800/80 flex gap-1.5 overflow-x-auto shrink-0">
+                    <button type="button" class="quick-prompt shrink-0 px-2.5 py-1 rounded-full text-[11px] bg-slate-100 dark:bg-slate-800 hover:bg-sky-500/15 hover:text-sky-600 dark:hover:text-sky-400 border border-slate-200 dark:border-slate-700 transition">
+                        Найди аномалии
+                    </button>
+                    <button type="button" class="quick-prompt shrink-0 px-2.5 py-1 rounded-full text-[11px] bg-slate-100 dark:bg-slate-800 hover:bg-sky-500/15 hover:text-sky-600 dark:hover:text-sky-400 border border-slate-200 dark:border-slate-700 transition">
+                        Покажи точки выше 350 м
+                    </button>
+                    <button type="button" class="quick-prompt shrink-0 px-2.5 py-1 rounded-full text-[11px] bg-slate-100 dark:bg-slate-800 hover:bg-sky-500/15 hover:text-sky-600 dark:hover:text-sky-400 border border-slate-200 dark:border-slate-700 transition">
+                        Выдели дубликаты
+                    </button>
+                    <button type="button" class="quick-prompt shrink-0 px-2.5 py-1 rounded-full text-[11px] bg-slate-100 dark:bg-slate-800 hover:bg-sky-500/15 hover:text-sky-600 dark:hover:text-sky-400 border border-slate-200 dark:border-slate-700 transition">
+                        Сформируй технический отчёт по участку
+                    </button>
+                </div>
+
+                <!-- Форма отправки сообщения -->
+                <form id="chat-form" class="p-3 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-gis-900 shrink-0">
+                    <div class="flex items-center gap-2">
+                        <input id="chat-input" type="text" autocomplete="off"
+                            placeholder="Задайте вопрос по координатам, высотам, ошибкам..."
+                            class="flex-1 bg-slate-100 dark:bg-slate-800 text-xs sm:text-sm rounded-xl px-3.5 py-2.5 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-sky-500">
+                        <button type="submit"
+                            class="p-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white shadow-sm transition active:scale-95 shrink-0">
+                            <i data-lucide="send" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                </form>
+            </aside>
+        </div>
+    </div>
+
+    <!-- Модальное окно настройки опционального Gemini API Key -->
+    <div id="api-modal" class="hidden fixed inset-0 z-[9990] bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white dark:bg-gis-900 border border-slate-200 dark:border-slate-700 rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
+                <h3 class="font-bold text-sm flex items-center gap-2">
+                    <i data-lucide="key-round" class="w-4 h-4 text-sky-500"></i>
+                    <span>Настройка Gemini API (опционально)</span>
+                </h3>
+                <button id="btn-close-api" type="button" class="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+            <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                Система работает <strong>100% автономно</strong> благодаря встроенному детерминированному пространственному движку. Для генерации развёрнутых ответов через <strong>Gemini 3 Flash</strong> вы можете указать свой API-ключ (хранится только в памяти текущей сессии).
+            </p>
+            <input id="custom-api-key" type="password" placeholder="AIzaSy..."
+                class="w-full bg-slate-100 dark:bg-slate-800 text-xs font-mono rounded-xl px-3.5 py-2.5 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-sky-500">
+            <div class="flex justify-end gap-2">
+                <button id="btn-save-api" type="button" class="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold transition">
+                    Сохранить ключ
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * ============================================================================
+         * 1. ВСТРОЕННЫЕ ИНЖЕНЕРНЫЕ ДАТАСЕТЫ (КАЗАХСТАН: АСТАНА, АЛМАТЫ)
+         * ============================================================================
+         */
+        const BUILTIN_DATASETS = {
+            cadastre: {
+                name: "Кадастровая съёмка: Участок №14 (Астана)",
+                geojson: {
+                    type: "FeatureCollection",
+                    features: [
+                        {
+                            type: "Feature",
+                            properties: {
+                                id: "MZ-01",
+                                name: "Межевой знак №1 (СЗ угол)",
+                                type: "Межевой знак",
+                                cadastre_num: "21:320:148:0414",
+                                elevation_z: 348.2,
+                                status: "Норма"
+                            },
+                            geometry: { type: "Point", coordinates: [71.4255, 51.1315, 348.2] }
+                        },
+                        {
+                            type: "Feature",
+                            properties: {
+                                id: "MZ-02",
+                                name: "Межевой знак №2 (СВ угол)",
+                                type: "Межевой знак",
+                                cadastre_num: "21:320:148:0414",
+                                elevation_z: 348.9,
+                                status: "Норма"
+                            },
+                            geometry: { type: "Point", coordinates: [71.4338, 51.1317, 348.9] }
+                        },
+                        {
+                            type: "Feature",
+                            properties: {
+                                id: "MZ-02-DUP",
+                                name: "Межевой знак №2 (Дубликат пикета)",
+                                type: "Межевой знак",
+                                cadastre_num: "21:320:148:0414",
+                                elevation_z: 348.9,
+                                status: "Аномалия"
+                            },
+                            geometry: { type: "Point", coordinates: [71.4338, 51.1317, 348.9] }
+                        },
+                        {
+                            type: "Feature",
+                            properties: {
+                                id: "MZ-03",
+                                name: "Межевой знак №3 (ЮВ угол)",
+                                type: "Межевой знак",
+                                cadastre_num: "21:320:148:0414",
+                                elevation_z: 1450.0,
+                                status: "Аномалия"
+                            },
+                            geometry: { type: "Point", coordinates: [71.4342, 51.1268, 1450.0] }
+                        },
+                        {
+                            type: "Feature",
+                            properties: {
+                                id: "MZ-04",
+                                name: "Межевой знак №4 (ЮЗ угол)",
+                                type: "Межевой знак",
+                                cadastre_num: "",
+                                elevation_z: 347.5,
+                                status: "Аномалия"
+                            },
+                            geometry: { type: "Point", coordinates: [71.4251, 51.1266, 347.5] }
+                        },
+                        {
+                            type: "Feature",
+                            properties: {
+                                id: "RP-105",
+                                name: "Съёмочный репер РП-105",
+                                type: "Съёмочный репер",
+                                cadastre_num: "21:320:148:0414",
+                                elevation_z: 351.4,
+                                status: "Норма"
+                            },
+                            geometry: { type: "Point", coordinates: [71.4296, 51.1292, 351.4] }
+                        },
+                        {
+                            type: "Feature",
+                            properties: {
+                                id: "POLY-14",
+                                name: "Граница кадастрового участка №14",
+                                type: "Кадастровый контур",
+                                cadastre_num: "21:320:148:0414",
+                                elevation_z: 348.5,
+                                status: "Норма"
+                            },
+                            geometry: {
+                                type: "Polygon",
+                                coordinates: [[
+                                    [71.4255, 51.1315],
+                                    [71.4338, 51.1317],
+                                    [71.4342, 51.1268],
+                                    [71.4251, 51.1266],
+                                    [71.4255, 51.1315]
+                                ]]
+                            }
+                        }
+                    ]
+                }
+            },
+            ggs: {
+                name: "Пункты ГГС и нивелирная сеть (Алматы)",
+                geojson: {
+                    type: "FeatureCollection",
+                    features: [
+                        {
+                            type: "Feature",
+                            properties: {
+                                id: "GGS-01",
+                                name: "Пункт триангуляции «КазГАСА-Опорный»",
+                                type: "ГГС 2 класса",
+                                cadastre_num: "ГГС-2-081",
+                                elevation_z: 862.45,
+                                status: "Норма"
+                            },
+                            geometry: { type: "Point", coordinates: [76.8785, 43.2042, 862.45] }
+                        },
+                        {
+                            type: "Feature",
+                            properties: {
+                                id: "GGS-02",
+                                name: "Пункт полигонометрии «Орбита-2»",
+                                type: "Полигонометрия 1 разряда",
+                                cadastre_num: "ПП-1-082",
+                                elevation_z: 874.10,
+                                status: "Норма"
+                            },
+                            geometry: { type: "Point", coordinates: [76.8852, 43.1998, 874.10] }
+                        },
+                        {
+                            type: "Feature",
+                            properties: {
+                                id: "RP-03",
+                                name: "Грунтовый репер II класса №304",
+                                type: "Нивелирование II класса",
+                                cadastre_num: "РП-II-304",
+                                elevation_z: 848.90,
+                                status: "Норма"
+                            },
+                            geometry: { type: "Point", coordinates: [76.8720, 43.2085, 848.90] }
+                        },
+                        {
+                            type: "Feature",
+                            properties: {
+                                id: "SGS-04",
+                                name: "Пункт спутниковой сети СГС-1 «Большая Алматинка»",
+                                type: "СГС-1",
+                                cadastre_num: "СГС-1-019",
+                                elevation_z: 855.30,
+                                status: "Норма"
+                            },
+                            geometry: { type: "Point", coordinates: [76.8675, 43.2020, 855.30] }
+                        }
+                    ]
+                }
+            },
+            utilities: {
+                name: "Инженерные сети и трасса ЛЭП",
+                geojson: {
+                    type: "FeatureCollection",
+                    features: [
+                        {
+                            type: "Feature",
+                            properties: {
+                                id: "OP-01",
+                                name: "Анкерно-угловая опора ЛЭП-110 кВ №1",
+                                type: "Опора ЛЭП",
+                                cadastre_num: "ЛЭП-110-01",
+                                elevation_z: 352.10,
+                                status: "Норма"
+                            },
+                            geometry: { type: "Point", coordinates: [71.4180, 51.1240, 352.10] }
+                        },
+                        {
+                            type: "Feature",
+                            properties: {
+                                id: "OP-02",
+                                name: "Промежуточная опора ЛЭП-110 кВ №2",
+                                type: "Опора ЛЭП",
+                                cadastre_num: "ЛЭП-110-02",
+                                elevation_z: 353.40,
+                                status: "Норма"
+                            },
+                            geometry: { type: "Point", coordinates: [71.4225, 51.1255, 353.40] }
+                        },
+                        {
+                            type: "Feature",
+                            properties: {
+                                id: "KK-03",
+                                name: "Кабельный колодец связи ККС-3",
+                                type: "Подземный узел",
+                                cadastre_num: "ККС-03",
+                                elevation_z: 351.80,
+                                status: "Норма"
+                            },
+                            geometry: { type: "Point", coordinates: [71.4270, 51.1268, 351.80] }
+                        },
+                        {
+                            type: "Feature",
+                            properties: {
+                                id: "LINE-LEP",
+                                name: "Ось трассы ВЛ-110 кВ (Участок Запад-Восток)",
+                                type: "Трасса ЛЭП",
+                                cadastre_num: "ЛЭП-110-МАГ",
+                                elevation_z: 352.40,
+                                status: "Норма"
+                            },
+                            geometry: {
+                                type: "LineString",
+                                coordinates: [
+                                    [71.4180, 51.1240],
+                                    [71.4225, 51.1255],
+                                    [71.4270, 51.1268]
+                                ]
+                            }
+                        }
+                    ]
+                }
+            }
+        };
+
+        /**
+         * ============================================================================
+         * 2. ГЛОБАЛЬНОЕ СОСТОЯНИЕ И НАВИГАЦИЯ (LANDING <-> WORKSPACE)
+         * ============================================================================
+         */
+        const AppState = {
+            currentView: 'landing',
+            currentDatasetKey: 'cadastre',
+            currentDatasetName: BUILTIN_DATASETS.cadastre.name,
+            geojsonData: JSON.parse(JSON.stringify(BUILTIN_DATASETS.cadastre.geojson)),
+            anomalies: [],
+            highlightedIndices: new Set(),
+            selectedFeatureIndex: null,
+            searchQuery: '',
+            isAiLoading: false,
+            customGeminiKey: ''
+        };
+
+        let map = null;
+        let geoJsonLayer = null;
+        let highlightLayerGroup = null;
+        let baseLayers = {};
+
+        function switchView(viewName, scrollTargetId = null) {
+            AppState.currentView = viewName;
+            const landingEl = document.getElementById('view-landing');
+            const workspaceEl = document.getElementById('view-workspace');
+            const btnLanding = document.getElementById('mode-btn-landing');
+            const btnWorkspace = document.getElementById('mode-btn-workspace');
+            const mobileNav = document.getElementById('mobile-nav');
+            if (mobileNav) mobileNav.classList.add('hidden');
+
+            if (viewName === 'workspace') {
+                landingEl.classList.add('hidden');
+                workspaceEl.classList.remove('hidden');
+                workspaceEl.classList.add('flex');
+
+                btnWorkspace.className = 'px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold transition bg-sky-600 text-white shadow-sm flex items-center gap-1.5';
+                btnLanding.className = 'px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold transition text-slate-600 dark:text-slate-300 hover:text-sky-500';
+
+                // Обязательный перерасчёт размеров карты Leaflet после отображения контейнера
+                setTimeout(() => {
+                    if (map) {
+                        map.invalidateSize();
+                        if (geoJsonLayer && geoJsonLayer.getBounds().isValid()) {
+                            map.fitBounds(geoJsonLayer.getBounds(), { padding: [45, 45], maxZoom: 17 });
+                        }
+                    }
+                }, 120);
+            } else {
+                workspaceEl.classList.add('hidden');
+                workspaceEl.classList.remove('flex');
+                landingEl.classList.remove('hidden');
+
+                btnLanding.className = 'px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold transition bg-white dark:bg-gis-900 text-slate-900 dark:text-white shadow-sm';
+                btnWorkspace.className = 'px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold transition text-slate-600 dark:text-slate-300 hover:text-sky-500 flex items-center gap-1.5';
+
+                if (scrollTargetId) {
+                    setTimeout(() => {
+                        const target = document.getElementById(scrollTargetId);
+                        if (target) target.scrollIntoView({ behavior: 'smooth' });
+                    }, 50);
+                } else {
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                }
+            }
+        }
+
+        function launchDemoWithAudit() {
+            document.getElementById('dataset-selector').value = 'cadastre';
+            loadDatasetByKey('cadastre');
+            switchView('workspace');
+            setTimeout(() => {
+                processUserQuery('Найди аномалии');
+            }, 350);
+        }
+
+        /**
+         * ============================================================================
+         * 3. УВЕДОМЛЕНИЯ (TOAST) И ПАРСЕР KML -> GEOJSON
+         * ============================================================================
+         */
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const styles = {
+                info: 'bg-slate-900 dark:bg-slate-800 text-white border-sky-500/40',
+                success: 'bg-emerald-950 text-emerald-100 border-emerald-500/50',
+                error: 'bg-rose-950 text-rose-100 border-rose-500/50'
+            };
+            const icons = { info: 'info', success: 'check-circle-2', error: 'alert-octagon' };
+
+            const toast = document.createElement('div');
+            toast.className = `pointer-events-auto flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl border shadow-xl text-xs font-medium transition-all duration-300 ${styles[type] || styles.info}`;
+            toast.innerHTML = `<i data-lucide="${icons[type] || 'info'}" class="w-4 h-4 shrink-0"></i><span class="flex-1">${message}</span>`;
+            container.appendChild(toast);
+            lucide.createIcons({ nodes: [toast] });
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3600);
+        }
+
+        function parseKmlToGeoJson(kmlText) {
+            const parser = new DOMParser();
+            const xmlDoc = parser.parseFromString(kmlText, 'text/xml');
+            if (xmlDoc.querySelector('parsererror')) {
+                throw new Error('Некорректная структура XML в файле KML.');
+            }
+
+            const placemarks = Array.from(xmlDoc.getElementsByTagName('Placemark'));
+            const features = [];
+
+            const parseCoords = (str) => str.trim().split(/\s+/).map(t => {
+                const p = t.split(',').map(Number);
+                if (p.length >= 2 && !isNaN(p[0]) && !isNaN(p[1])) {
+                    return (p.length >= 3 && !isNaN(p[2])) ? [p[0], p[1], p[2]] : [p[0], p[1]];
+                }
+                return null;
+            }).filter(Boolean);
+
+            placemarks.forEach((pm, idx) => {
+                const nameEl = pm.getElementsByTagName('name')[0];
+                const props = {
+                    id: `KML-${String(idx + 1).padStart(2, '0')}`,
+                    name: nameEl ? nameEl.textContent.trim() : `Объект KML #${idx + 1}`,
+                    type: 'Импорт KML',
+                    cadastre_num: '',
+                    elevation_z: null,
+                    status: 'Норма'
+                };
+
+                Array.from(pm.getElementsByTagName('Data')).forEach(d => {
+                    const k = d.getAttribute('name');
+                    const v = d.getElementsByTagName('value')[0];
+                    if (k && v) props[k] = v.textContent.trim();
+                });
+
+                let geometry = null;
+                const pt = pm.getElementsByTagName('Point')[0];
+                const ln = pm.getElementsByTagName('LineString')[0];
+                const pl = pm.getElementsByTagName('Polygon')[0];
+
+                if (pt && pt.getElementsByTagName('coordinates')[0]) {
+                    const pts = parseCoords(pt.getElementsByTagName('coordinates')[0].textContent);
+                    if (pts.length) {
+                        geometry = { type: 'Point', coordinates: pts[0] };
+                        if (pts[0][2] !== undefined) props.elevation_z = pts[0][2];
+                    }
+                } else if (ln && ln.getElementsByTagName('coordinates')[0]) {
+                    const pts = parseCoords(ln.getElementsByTagName('coordinates')[0].textContent);
+                    if (pts.length > 1) {
+                        geometry = { type: 'LineString', coordinates: pts };
+                        if (pts[0][2] !== undefined) props.elevation_z = pts[0][2];
+                    }
+                } else if (pl && pl.getElementsByTagName('coordinates')[0]) {
+                    const pts = parseCoords(pl.getElementsByTagName('coordinates')[0].textContent);
+                    if (pts.length > 2) {
+                        geometry = { type: 'Polygon', coordinates: [pts] };
+                        if (pts[0][2] !== undefined) props.elevation_z = pts[0][2];
+                    }
+                }
+
+                if (geometry) features.push({ type: 'Feature', properties: props, geometry });
+            });
+
+            if (!features.length) throw new Error('В KML не найдены объекты Point, LineString или Polygon.');
+            return { type: 'FeatureCollection', features };
+        }
+
+        /**
+         * ============================================================================
+         * 4. ПРОСТРАНСТВЕННЫЙ АНАЛИТИЧЕСКИЙ ДВИЖОК (ГАВЕРСИНУС, ПЛОЩАДЬ, АУДИТ)
+         * ============================================================================
+         */
+        function haversineDistance(lat1, lon1, lat2, lon2) {
+            const R = 6371008.8;
+            const toRad = d => d * Math.PI / 180;
+            const dLat = toRad(lat2 - lat1);
+            const dLon = toRad(lon2 - lon1);
+            const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+            return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+        }
+
+        function calculateSphericalPolygonArea(ring) {
+            if (!ring || ring.length < 3) return 0;
+            const R = 6378137.0;
+            const toRad = d => d * Math.PI / 180;
+            let area = 0;
+            for (let i = 0; i < ring.length; i++) {
+                const p1 = ring[i];
+                const p2 = ring[(i + 1) % ring.length];
+                area += toRad(p2[0] - p1[0]) * (2 + Math.sin(toRad(p1[1])) + Math.sin(toRad(p2[1])));
+            }
+            return Math.abs(area * R * R / 2.0);
+        }
+
+        function extractAllPoints(geojson) {
+            const pts = [];
+            (geojson.features || []).forEach((f, idx) => {
+                if (!f.geometry) return;
+                const g = f.geometry;
+                if (g.type === 'Point') pts.push({ featureIndex: idx, coords: g.coordinates, feature: f });
+                else if (g.type === 'LineString' || g.type === 'MultiPoint') g.coordinates.forEach(c => pts.push({ featureIndex: idx, coords: c, feature: f }));
+                else if (g.type === 'Polygon') (g.coordinates[0] || []).forEach(c => pts.push({ featureIndex: idx, coords: c, feature: f }));
+            });
+            return pts;
+        }
+
+        function analyzeGeoDataset(geojson) {
+            const features = geojson.features || [];
+            const anomalies = [];
+            const seenCoords = new Map();
+            const elevations = [];
+
+            features.forEach((f, idx) => {
+                let z = f.properties?.elevation_z;
+                if ((z === null || z === undefined || z === '') && f.geometry?.type === 'Point' && f.geometry.coordinates[2] !== undefined) {
+                    z = f.geometry.coordinates[2];
+                }
+                if (z !== null && z !== undefined && !isNaN(Number(z))) {
+                    elevations.push({ idx, z: Number(z), id: f.properties?.id || `#${idx + 1}`, name: f.properties?.name || 'Объект' });
+                }
+            });
+
+            let medianZ = null;
+            if (elevations.length > 0) {
+                const sorted = [...elevations].map(e => e.z).sort((a, b) => a - b);
+                const mid = Math.floor(sorted.length / 2);
+                medianZ = sorted.length % 2 !== 0 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+            }
+
+            features.forEach((f, idx) => {
+                const props = f.properties || {};
+                const label = props.id || props.name || `Объект #${idx + 1}`;
+
+                if (f.geometry?.type === 'Point') {
+                    const [lon, lat] = f.geometry.coordinates;
+                    const key = `${lon.toFixed(6)},${lat.toFixed(6)}`;
+                    if (seenCoords.has(key)) {
+                        const origIdx = seenCoords.get(key);
+                        const origLabel = features[origIdx]?.properties?.id || `#${origIdx + 1}`;
+                        anomalies.push({
+                            featureIndex: idx,
+                            type: 'duplicate',
+                            severity: 'high',
+                            title: `Дубликат пикета (${label})`,
+                            description: `Координаты (${lat.toFixed(5)}°, ${lon.toFixed(5)}°) совпадают с объектом ${origLabel}.`
+                        });
+                    } else {
+                        seenCoords.set(key, idx);
+                    }
+                }
+
+                const zItem = elevations.find(e => e.idx === idx);
+                if (zItem && medianZ !== null && Math.abs(zItem.z - medianZ) > 50) {
+                    anomalies.push({
+                        featureIndex: idx,
+                        type: 'elevation_outlier',
+                        severity: 'high',
+                        title: `Выброс отметки Z (${label})`,
+                        description: `Высота Z = ${zItem.z} м отклоняется от медианы участка (${medianZ.toFixed(1)} м) на ${Math.abs(zItem.z - medianZ).toFixed(1)} м.`
+                    });
+                }
+
+                if ('cadastre_num' in props && (!props.cadastre_num || String(props.cadastre_num).trim() === '')) {
+                    anomalies.push({
+                        featureIndex: idx,
+                        type: 'missing_attribute',
+                        severity: 'medium',
+                        title: `Пустой кадастровый номер (${label})`,
+                        description: `Не заполнено обязательное поле «cadastre_num».`
+                    });
+                }
+            });
+
+            let areaSqM = 0;
+            let perimeterM = 0;
+            const polyFeature = features.find(f => f.geometry?.type === 'Polygon');
+            if (polyFeature) {
+                const ring = polyFeature.geometry.coordinates[0];
+                areaSqM = calculateSphericalPolygonArea(ring);
+                for (let i = 0; i < ring.length - 1; i++) {
+                    perimeterM += haversineDistance(ring[i][1], ring[i][0], ring[i + 1][1], ring[i + 1][0]);
+                }
+            } else {
+                const pts = extractAllPoints(geojson);
+                if (pts.length >= 2) {
+                    const lats = pts.map(p => p.coords[1]);
+                    const lons = pts.map(p => p.coords[0]);
+                    const bbox = [
+                        [Math.min(...lons), Math.min(...lats)],
+                        [Math.max(...lons), Math.min(...lats)],
+                        [Math.max(...lons), Math.max(...lats)],
+                        [Math.min(...lons), Math.max(...lats)],
+                        [Math.min(...lons), Math.min(...lats)]
+                    ];
+                    areaSqM = calculateSphericalPolygonArea(bbox);
+                    for (let i = 0; i < bbox.length - 1; i++) {
+                        perimeterM += haversineDistance(bbox[i][1], bbox[i][0], bbox[i + 1][1], bbox[i + 1][0]);
+                    }
+                }
+            }
+
+            const allPts = extractAllPoints(geojson);
+            let maxDist = 0;
+            let pairLabels = ['', ''];
+            for (let i = 0; i < allPts.length; i++) {
+                for (let j = i + 1; j < allPts.length; j++) {
+                    const d = haversineDistance(allPts[i].coords[1], allPts[i].coords[0], allPts[j].coords[1], allPts[j].coords[0]);
+                    if (d > maxDist) {
+                        maxDist = d;
+                        pairLabels = [
+                            allPts[i].feature.properties?.id || `#${allPts[i].featureIndex + 1}`,
+                            allPts[j].feature.properties?.id || `#${allPts[j].featureIndex + 1}`
+                        ];
+                    }
+                }
+            }
+
+            const validZ = elevations.filter(e => medianZ === null || Math.abs(e.z - medianZ) <= 50).map(e => e.z);
+            const avgZ = validZ.length > 0 ? validZ.reduce((a, b) => a + b, 0) / validZ.length : (elevations[0]?.z || 0);
+            const maxZ = elevations.length > 0 ? Math.max(...elevations.map(e => e.z)) : 0;
+            const minZ = elevations.length > 0 ? Math.min(...elevations.map(e => e.z)) : 0;
+
+            const penalty = anomalies.reduce((acc, a) => acc + (a.severity === 'high' ? 16 : 10), 0);
+            const qualityScore = Math.max(0, Math.min(100, Math.round(100 - penalty)));
+
+            return {
+                count: features.length,
+                areaSqM,
+                areaHa: areaSqM / 10000,
+                perimeterM,
+                maxDist,
+                pairLabels,
+                avgZ,
+                maxZ,
+                minZ,
+                medianZ,
+                anomalies,
+                qualityScore
+            };
+        }
+
+        /**
+         * ============================================================================
+         * 5. КАРТА LEAFLET, ТАБЛИЦА АТРИБУТОВ И АВТООЧИСТКА
+         * ============================================================================
+         */
+        function initMap() {
+            map = L.map('map', { center: [51.1292, 71.4296], zoom: 16 });
+
+            baseLayers = {
+                osm: L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap' }),
+                satellite: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: '&copy; Esri Imagery' }),
+                topo: L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', { maxZoom: 17, attribution: '&copy; OpenTopoMap' })
+            };
+
+            baseLayers.osm.addTo(map);
+            L.control.scale({ imperial: false, metric: true }).addTo(map);
+            highlightLayerGroup = L.layerGroup().addTo(map);
+
+            map.on('mousemove', (e) => {
+                const el = document.getElementById('cursor-coords');
+                if (el) el.textContent = `Широта: ${e.latlng.lat.toFixed(5)}° • Долгота: ${e.latlng.lng.toFixed(5)}°`;
+            });
+        }
+
+        function switchBasemap(key) {
+            Object.values(baseLayers).forEach(l => map.removeLayer(l));
+            if (baseLayers[key]) baseLayers[key].addTo(map);
+            document.querySelectorAll('.basemap-btn').forEach(btn => {
+                btn.className = btn.dataset.basemap === key
+                    ? 'basemap-btn px-2.5 py-1 rounded-lg font-semibold bg-sky-500 text-white transition'
+                    : 'basemap-btn px-2.5 py-1 rounded-lg font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition';
+            });
+        }
+
+        function createPopupHtml(feature, index, anomaly) {
+            const props = feature.properties || {};
+            const title = props.name || props.id || `Объект #${index + 1}`;
+            let coordsStr = feature.geometry?.type === 'Point'
+                ? `${feature.geometry.coordinates[1].toFixed(6)}° N, ${feature.geometry.coordinates[0].toFixed(6)}° E` + (feature.geometry.coordinates[2] !== undefined ? ` • Z: ${feature.geometry.coordinates[2]} м` : '')
+                : `Геометрия: ${feature.geometry?.type}`;
+
+            const rows = Object.entries(props).filter(([k]) => k !== 'name').map(([k, v]) => `
+                <div class="flex justify-between gap-3 py-1 border-b border-slate-200/60 dark:border-slate-700/60 last:border-0 text-[11px]">
+                    <span class="text-slate-500 dark:text-slate-400 font-mono">${k}:</span>
+                    <span class="font-semibold text-right truncate max-w-[140px]">${v !== '' && v !== null ? v : '<span class="text-rose-500">пусто</span>'}</span>
+                </div>
+            `).join('');
+
+            const anomalyBanner = anomaly ? `
+                <div class="bg-rose-500/15 border-t border-rose-500/30 px-3 py-2 text-[11px] text-rose-600 dark:text-rose-300">
+                    <strong>⚠ Аномалия ИИ:</strong> ${anomaly.title}
+                </div>
+            ` : '';
+
+            return `
+                <div class="font-sans">
+                    <div class="bg-slate-900 text-white px-3 py-2">
+                        <div class="font-bold text-xs">${title}</div>
+                        <div class="text-[10px] text-sky-400 font-mono mt-0.5">${coordsStr}</div>
+                    </div>
+                    <div class="p-3 bg-white dark:bg-slate-800">${rows}</div>
+                    ${anomalyBanner}
+                </div>
+            `;
+        }
+
+        function renderAll(fitMapBounds = true) {
+            const analysis = analyzeGeoDataset(AppState.geojsonData);
+            AppState.anomalies = analysis.anomalies;
+
+            document.getElementById('metric-count').textContent = analysis.count;
+            document.getElementById('metric-area').textContent = analysis.areaHa >= 0.01
+                ? `${analysis.areaHa.toFixed(2)} га`
+                : `${Math.round(analysis.areaSqM)} м²`;
+            document.getElementById('metric-elevation').textContent = analysis.medianZ !== null
+                ? `${analysis.avgZ.toFixed(1)} / ${analysis.maxZ.toFixed(1)} м`
+                : 'нет Z';
+
+            const qEl = document.getElementById('metric-quality');
+            qEl.textContent = `${analysis.qualityScore}%`;
+            qEl.className = analysis.qualityScore >= 85
+                ? 'font-bold font-mono text-emerald-500'
+                : (analysis.qualityScore >= 60 ? 'font-bold font-mono text-amber-500' : 'font-bold font-mono text-rose-500');
+
+            if (geoJsonLayer) map.removeLayer(geoJsonLayer);
+            highlightLayerGroup.clearLayers();
+
+            const anomalyMap = new Map();
+            analysis.anomalies.forEach(a => {
+                if (!anomalyMap.has(a.featureIndex)) anomalyMap.set(a.featureIndex, a);
+            });
+
+            geoJsonLayer = L.geoJSON(AppState.geojsonData, {
+                pointToLayer: (feature, latlng) => {
+                    const fIdx = AppState.geojsonData.features.indexOf(feature);
+                    const anomaly = anomalyMap.get(fIdx);
+                    const isHighlighted = AppState.highlightedIndices.has(fIdx);
+
+                    let fillColor = '#0ea5e9';
+                    if (anomaly) fillColor = '#f43f5e';
+                    if (isHighlighted) fillColor = '#10b981';
+
+                    if (isHighlighted || anomaly) {
+                        const ringColor = isHighlighted ? 'rgba(16, 185, 129, 0.55)' : 'rgba(244, 63, 94, 0.45)';
+                        const pulseIcon = L.divIcon({
+                            className: 'ai-highlight-marker',
+                            html: `<div class="ai-highlight-ring" style="background:${ringColor};"></div>`,
+                            iconSize: [30, 30],
+                            iconAnchor: [15, 15]
+                        });
+                        L.marker(latlng, { icon: pulseIcon, interactive: false }).addTo(highlightLayerGroup);
+                    }
+
+                    return L.circleMarker(latlng, {
+                        radius: isHighlighted ? 9 : (anomaly ? 8 : 6.5),
+                        fillColor,
+                        color: '#ffffff',
+                        weight: 2,
+                        opacity: 1,
+                        fillOpacity: 0.92
+                    });
+                },
+                style: () => ({ color: '#0ea5e9', weight: 2.5, opacity: 0.9, fillColor: '#0ea5e9', fillOpacity: 0.14 }),
+                onEachFeature: (feature, layer) => {
+                    const fIndex = AppState.geojsonData.features.indexOf(feature);
+                    const anomaly = anomalyMap.get(fIndex);
+                    layer.bindPopup(createPopupHtml(feature, fIndex, anomaly));
+                    layer.on('click', () => {
+                        AppState.selectedFeatureIndex = fIndex;
+                        renderAttributeTable();
+                    });
+                }
+            }).addTo(map);
+
+            if (fitMapBounds && geoJsonLayer.getBounds().isValid()) {
+                map.fitBounds(geoJsonLayer.getBounds(), { padding: [45, 45], maxZoom: 17 });
+            }
+
+            const clearBtn = document.getElementById('btn-clear-highlight');
+            if (AppState.highlightedIndices.size > 0) clearBtn.classList.remove('hidden');
+            else clearBtn.classList.add('hidden');
+
+            renderAttributeTable();
+            renderAnomaliesPanel();
+        }
+
+        function renderAttributeTable() {
+            const features = AppState.geojsonData.features || [];
+            const query = AppState.searchQuery.toLowerCase().trim();
+            const keys = ['id', 'name', 'type', 'cadastre_num', 'elevation_z', 'status'];
+
+            document.getElementById('attr-thead').innerHTML = `
+                <tr>
+                    <th class="px-3 py-2">#</th>
+                    <th class="px-3 py-2">Статус ИИ</th>
+                    ${keys.map(k => `<th class="px-3 py-2">${k}</th>`).join('')}
+                </tr>
+            `;
+
+            const anomalyIndices = new Set(AppState.anomalies.map(a => a.featureIndex));
+            let visibleCount = 0;
+
+            document.getElementById('attr-tbody').innerHTML = features.map((f, idx) => {
+                const props = f.properties || {};
+                if (query && !JSON.stringify(props).toLowerCase().includes(query)) return '';
+                visibleCount++;
+
+                const isAnomaly = anomalyIndices.has(idx);
+                const isHighlighted = AppState.highlightedIndices.has(idx);
+                const isSelected = AppState.selectedFeatureIndex === idx;
+
+                let rowBg = 'hover:bg-slate-50 dark:hover:bg-slate-800/70';
+                if (isSelected) rowBg = 'bg-sky-500/15';
+                else if (isHighlighted) rowBg = 'bg-emerald-500/10';
+                else if (isAnomaly) rowBg = 'bg-rose-500/10';
+
+                const badgeHtml = isAnomaly
+                    ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-500/15 text-rose-500">Аномалия</span>`
+                    : `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-500/15 text-emerald-500">Норма</span>`;
+
+                return `
+                    <tr data-fidx="${idx}" class="attr-row cursor-pointer transition ${rowBg}">
+                        <td class="px-3 py-2 font-semibold text-slate-400">${idx + 1}</td>
+                        <td class="px-3 py-2">${badgeHtml}</td>
+                        ${keys.map(k => {
+                            const val = props[k];
+                            const isEmpty = val === undefined || val === null || String(val).trim() === '';
+                            return `<td class="px-3 py-2 truncate max-w-[160px] ${isEmpty ? 'text-rose-500 italic' : ''}">${isEmpty ? 'пусто' : val}</td>`;
+                        }).join('')}
+                    </tr>
+                `;
+            }).join('');
+
+            document.getElementById('attr-count').textContent = visibleCount;
+            document.querySelectorAll('.attr-row').forEach(row => {
+                row.addEventListener('click', () => focusFeatureOnMap(Number(row.dataset.fidx)));
+            });
+        }
+
+        function renderAnomaliesPanel() {
+            const badge = document.getElementById('anomaly-badge');
+            const fixBtn = document.getElementById('btn-fix-anomalies');
+            const panel = document.getElementById('panel-anomalies');
+
+            badge.textContent = AppState.anomalies.length;
+
+            if (AppState.anomalies.length > 0) {
+                fixBtn.classList.remove('hidden');
+                panel.innerHTML = AppState.anomalies.map(a => `
+                    <div class="flex items-start justify-between gap-3 p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/25 text-xs">
+                        <div class="space-y-0.5">
+                            <div class="font-bold text-rose-600 dark:text-rose-400 flex items-center gap-1.5">
+                                <i data-lucide="alert-triangle" class="w-3.5 h-3.5 shrink-0"></i>
+                                <span>${a.title}</span>
+                            </div>
+                            <p class="text-slate-600 dark:text-slate-300 text-[11px]">${a.description}</p>
+                        </div>
+                        <button type="button" onclick="focusFeatureOnMap(${a.featureIndex})"
+                            class="shrink-0 px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px] font-medium hover:bg-slate-50 transition">
+                            На карте
+                        </button>
+                    </div>
+                `).join('');
+            } else {
+                fixBtn.classList.add('hidden');
+                panel.innerHTML = `
+                    <div class="h-full flex flex-col items-center justify-center text-center text-slate-400 py-6">
+                        <i data-lucide="check-circle-2" class="w-8 h-8 text-emerald-500 mb-2"></i>
+                        <p class="text-xs font-semibold text-slate-600 dark:text-slate-300">Аномалий и дубликатов не обнаружено</p>
+                    </div>
+                `;
+            }
+            lucide.createIcons({ nodes: [panel] });
+        }
+
+        function focusFeatureOnMap(featureIndex) {
+            AppState.selectedFeatureIndex = featureIndex;
+            renderAttributeTable();
+            const targetFeature = AppState.geojsonData.features[featureIndex];
+            if (!targetFeature) return;
+
+            geoJsonLayer.eachLayer(layer => {
+                if (layer.feature === targetFeature) {
+                    if (layer.getLatLng) map.setView(layer.getLatLng(), 18, { animate: true });
+                    else if (layer.getBounds) map.fitBounds(layer.getBounds(), { padding: [50, 50], maxZoom: 18 });
+                    layer.openPopup();
+                }
+            });
+        }
+
+        function autoFixAnomalies() {
+            const analysis = analyzeGeoDataset(AppState.geojsonData);
+            if (!analysis.anomalies.length) {
+                showToast('Ошибок для исправления нет.', 'info');
+                return;
+            }
+
+            const seenCoords = new Set();
+            const cleaned = [];
+            let removedDups = 0, fixedZ = 0, fixedAttrs = 0;
+
+            const validCadastre = AppState.geojsonData.features
+                .map(f => f.properties?.cadastre_num)
+                .find(c => c && String(c).trim() !== '') || '21:320:148:0414';
+
+            AppState.geojsonData.features.forEach(f => {
+                if (f.geometry?.type === 'Point') {
+                    const [lon, lat] = f.geometry.coordinates;
+                    const key = `${lon.toFixed(6)},${lat.toFixed(6)}`;
+                    if (seenCoords.has(key)) {
+                        removedDups++;
+                        return;
+                    }
+                    seenCoords.add(key);
+                }
+
+                if (f.properties && f.properties.elevation_z !== undefined && analysis.medianZ !== null) {
+                    const z = Number(f.properties.elevation_z);
+                    if (!isNaN(z) && Math.abs(z - analysis.medianZ) > 50) {
+                        const corrected = Number(analysis.medianZ.toFixed(2));
+                        f.properties.elevation_z = corrected;
+                        if (f.geometry?.type === 'Point' && f.geometry.coordinates.length >= 3) f.geometry.coordinates[2] = corrected;
+                        f.properties.status = 'Норма';
+                        fixedZ++;
+                    }
+                }
+
+                if (f.properties && 'cadastre_num' in f.properties && (!f.properties.cadastre_num || String(f.properties.cadastre_num).trim() === '')) {
+                    f.properties.cadastre_num = validCadastre;
+                    f.properties.status = 'Норма';
+                    fixedAttrs++;
+                }
+
+                cleaned.push(f);
+            });
+
+            AppState.geojsonData.features = cleaned;
+            AppState.highlightedIndices.clear();
+            renderAll(false);
+
+            showToast(`Исправлено: дубликатов — ${removedDups}, высот Z — ${fixedZ}, атрибутов — ${fixedAttrs}.`, 'success');
+            appendAiMessage(`✅ **Автоматическая очистка выполнена!**\n\n- Удалено дубликатов пикетов: **${removedDups}**\n- Нормализовано высот Z по медиане: **${fixedZ}**\n- Заполнено пропущенных кодов: **${fixedAttrs}**\n\nИндекс качества данных повышен до **100%**.`);
+        }
+
+        /**
+         * ============================================================================
+         * 6. ИИ-ЧАТ ПО ГЕОДАННЫМ (GEMINI API + ДЕТЕРМИНИРОВАННЫЙ СПАТИАЛ-ДВИЖОК)
+         * ============================================================================
+         */
+        function escapeHtml(str) {
+            return str.replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+        }
+
+        function formatSimpleMarkdown(text) {
+            let html = escapeHtml(text);
+            html = html.replace(/\*\*(.*?)\*\*/g, '<strong class="font-semibold text-slate-900 dark:text-white">$1</strong>');
+            html = html.replace(/^- (.*)$/gm, '<div class="flex items-start gap-1.5"><span class="text-sky-500 font-bold">•</span><span>$1</span></div>');
+            html = html.replace(/\n\n/g, '<div class="h-1.5"></div>').replace(/\n/g, '<br>');
+            return html;
+        }
+
+        function appendUserMessage(text) {
+            const container = document.getElementById('chat-messages');
+            const div = document.createElement('div');
+            div.className = 'flex justify-end';
+            div.innerHTML = `<div class="max-w-[85%] rounded-2xl rounded-tr-sm bg-sky-600 text-white px-3.5 py-2.5 shadow-sm leading-relaxed">${escapeHtml(text)}</div>`;
+            container.appendChild(div);
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function appendAiMessage(markdownText, extraHtml = '') {
+            const container = document.getElementById('chat-messages');
+            const div = document.createElement('div');
+            div.className = 'flex items-start gap-2.5';
+            div.innerHTML = `
+                <div class="w-7 h-7 rounded-lg bg-sky-500/15 border border-sky-500/30 text-sky-500 flex items-center justify-center shrink-0 mt-0.5">
+                    <i data-lucide="bot" class="w-4 h-4"></i>
+                </div>
+                <div class="flex-1 min-w-0 rounded-2xl rounded-tl-sm bg-slate-100 dark:bg-slate-800/90 border border-slate-200/70 dark:border-slate-700/70 px-3.5 py-2.5 text-slate-800 dark:text-slate-200 leading-relaxed space-y-2">
+                    <div class="space-y-1.5">${formatSimpleMarkdown(markdownText)}</div>
+                    ${extraHtml}
+                </div>
+            `;
+            container.appendChild(div);
+            lucide.createIcons({ nodes: [div] });
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function showTypingIndicator() {
+            const container = document.getElementById('chat-messages');
+            const div = document.createElement('div');
+            div.id = 'ai-typing';
+            div.className = 'flex items-center gap-2.5';
+            div.innerHTML = `
+                <div class="w-7 h-7 rounded-lg bg-sky-500/15 text-sky-500 flex items-center justify-center shrink-0"><i data-lucide="bot" class="w-4 h-4"></i></div>
+                <div class="rounded-2xl bg-slate-100 dark:bg-slate-800 px-3.5 py-2.5 flex items-center gap-1">
+                    <span class="w-1.5 h-1.5 rounded-full bg-sky-500 typing-dot"></span>
+                    <span class="w-1.5 h-1.5 rounded-full bg-sky-500 typing-dot"></span>
+                    <span class="w-1.5 h-1.5 rounded-full bg-sky-500 typing-dot"></span>
+                </div>
+            `;
+            container.appendChild(div);
+            lucide.createIcons({ nodes: [div] });
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function removeTypingIndicator() {
+            const el = document.getElementById('ai-typing');
+            if (el) el.remove();
+        }
+
+        async function processUserQuery(userPrompt) {
+            if (AppState.isAiLoading) return;
+            AppState.isAiLoading = true;
+            appendUserMessage(userPrompt);
+            showTypingIndicator();
+
+            const analysis = analyzeGeoDataset(AppState.geojsonData);
+            const features = AppState.geojsonData.features || [];
+            const q = userPrompt.toLowerCase();
+
+            // 1. Детерминированные пространственные команды (работают мгновенно онлайн и офлайн)
+            if (q.includes('дубликат')) {
+                AppState.highlightedIndices.clear();
+                const dups = analysis.anomalies.filter(a => a.type === 'duplicate');
+                dups.forEach(a => AppState.highlightedIndices.add(a.featureIndex));
+                renderAll(false);
+                removeTypingIndicator();
+
+                if (dups.length > 0) {
+                    const btn = `<button type="button" onclick="autoFixAnomalies()" class="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition"><i data-lucide="wand-2" class="w-3.5 h-3.5"></i><span>Удалить дубликаты</span></button>`;
+                    appendAiMessage(`🔍 Найдено дубликатов координат: **${dups.length}** (выделены на карте):\n\n${dups.map(d => `- **${d.title}:** ${d.description}`).join('\n')}`, btn);
+                } else {
+                    appendAiMessage(`✅ Дубликатов пикетов в слое «${AppState.currentDatasetName}» не обнаружено.`);
+                }
+                AppState.isAiLoading = false;
+                return;
+            }
+
+            if (q.includes('ошибк') || q.includes('аномал') || q.includes('аудит') || q.includes('провер')) {
+                AppState.highlightedIndices.clear();
+                analysis.anomalies.forEach(a => AppState.highlightedIndices.add(a.featureIndex));
+                renderAll(false);
+                removeTypingIndicator();
+
+                if (!analysis.anomalies.length) {
+                    appendAiMessage(`✅ **Аудит завершён:** В наборе «${AppState.currentDatasetName}» ошибок не найдено. Индекс качества: **100%**.`);
+                } else {
+                    const list = analysis.anomalies.map(a => `- **${a.title}:** ${a.description}`).join('\n');
+                    const btn = `<button type="button" onclick="autoFixAnomalies()" class="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition"><i data-lucide="wand-2" class="w-3.5 h-3.5"></i><span>Исправить аномалии автоматически</span></button>`;
+                    appendAiMessage(`🔍 **Результаты ИИ-аудита геоданных:**\nНайдено проблем: **${analysis.anomalies.length}** (подсвечены на карте).\n\n${list}`, btn);
+                }
+                AppState.isAiLoading = false;
+                return;
+            }
+
+            const heightMatch = q.match(/(выше|больше|>|ниже|меньше|<)\s*(\d+(?:[.,]\d+)?)/);
+            if (heightMatch && (q.includes('высот') || q.includes('точк') || q.includes('отметк') || q.includes('z'))) {
+                const isGreater = ['выше', 'больше', '>'].includes(heightMatch[1]);
+                const threshold = parseFloat(heightMatch[2].replace(',', '.'));
+                AppState.highlightedIndices.clear();
+                const matched = [];
+
+                features.forEach((f, idx) => {
+                    const z = Number(f.properties?.elevation_z ?? f.geometry?.coordinates?.[2]);
+                    if (!isNaN(z) && (isGreater ? z > threshold : z < threshold)) {
+                        AppState.highlightedIndices.add(idx);
+                        matched.push(`- **${f.properties?.id || `#${idx + 1}`}** (${f.properties?.name || 'Объект'}) — **Z = ${z} м**`);
+                    }
+                });
+
+                renderAll(false);
+                removeTypingIndicator();
+                appendAiMessage(matched.length
+                    ? `📍 Объекты с отметкой ${isGreater ? 'выше' : 'ниже'} **${threshold} м** (${matched.length} шт., выделены зелёным на карте):\n\n${matched.join('\n')}`
+                    : `Точек с высотой ${isGreater ? 'выше' : 'ниже'} **${threshold} м** не найдено.`);
+                AppState.isAiLoading = false;
+                return;
+            }
+
+            if (q.includes('площад') || q.includes('расстоян') || q.includes('периметр') || q.includes('гео-расч')) {
+                removeTypingIndicator();
+                appendAiMessage(`📐 **Пространственный расчёт (WGS 84):**\n\n- **Количество объектов:** ${analysis.count}\n- **Площадь охвата:** ${analysis.areaHa.toFixed(3)} га (${Math.round(analysis.areaSqM)} м²)\n- **Периметр контура:** ${analysis.perimeterM.toFixed(1)} м\n- **Максимальный базис (${analysis.pairLabels.join(' — ')}):** ${analysis.maxDist.toFixed(2)} м\n- **Высоты Z:** мин ${analysis.minZ.toFixed(2)} м, ср ${analysis.avgZ.toFixed(2)} м, макс ${analysis.maxZ.toFixed(2)} м`);
+                AppState.isAiLoading = false;
+                return;
+            }
+
+            // 2. Вызов Gemini API (gemini-3-flash-preview) с гарантированным локальным резервом
+            try {
+                const apiKey = AppState.customGeminiKey || "";
+                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+
+                const compactFeatures = features.slice(0, 25).map((f, i) => ({
+                    index: i + 1,
+                    geometry: f.geometry?.type,
+                    coords: f.geometry?.type === 'Point' ? f.geometry.coordinates : '[контур/линия]',
+                    properties: f.properties
+                }));
+
+                const payload = {
+                    contents: [{
+                        parts: [{
+                            text: `Слой «${AppState.currentDatasetName}»: объектов ${analysis.count}, площадь ${analysis.areaHa.toFixed(3)} га, периметр ${analysis.perimeterM.toFixed(1)} м, базис ${analysis.maxDist.toFixed(2)} м, высоты Z (${analysis.minZ}..${analysis.maxZ} м), аномалии: ${analysis.anomalies.map(a => a.title).join(', ') || 'нет'}. Данные: ${JSON.stringify(compactFeatures)}.\n\nЗапрос пользователя: ${userPrompt}`
+                        }]
+                    }],
+                    systemInstruction: {
+                        parts: [{
+                            text: "Ты — ИИ-геоаналитик системы GeoVision AI (КазГАСА, группа ГИК 26-1). Отвечай чётко, профессионально на русском языке с использованием геодезической терминологии."
+                        }]
+                    }
+                };
+
+                const response = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                if (!response.ok) throw new Error('API fallback');
+                const result = await response.json();
+                const text = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+                if (!text) throw new Error('Empty response');
+
+                removeTypingIndicator();
+                appendAiMessage(text);
+            } catch (err) {
+                removeTypingIndicator();
+                const typesCount = {};
+                features.forEach(f => {
+                    const t = f.properties?.type || f.geometry?.type || 'Объект';
+                    typesCount[t] = (typesCount[t] || 0) + 1;
+                });
+                const summary = Object.entries(typesCount).map(([k, v]) => `${k}: ${v}`).join(', ');
+                appendAiMessage(`📋 **Технический отчёт по набору «${AppState.currentDatasetName}»:**\n\n- **Состав объектов:** ${analysis.count} (${summary}).\n- **Геометрия участка:** площадь **${analysis.areaHa.toFixed(3)} га** (${Math.round(analysis.areaSqM)} м²), периметр **${analysis.perimeterM.toFixed(1)} м**, базис **${analysis.maxDist.toFixed(2)} м**.\n- **Высотный профиль:** средняя отметка **${analysis.avgZ.toFixed(2)} м** (диапазон ${analysis.minZ} – ${analysis.maxZ} м).\n- **Заключение ИИ-аудита:** индекс качества **${analysis.qualityScore}%** (${analysis.anomalies.length ? `выявлено ${analysis.anomalies.length} дефектов, рекомендуется автоочистка` : 'данные валидны и готовы к сдаче'}).`);
+            } finally {
+                AppState.isAiLoading = false;
+            }
+        }
+
+        /**
+         * ============================================================================
+         * 7. ИНИЦИАЛИЗАЦИЯ И ОБРАБОТЧИКИ СОБЫТИЙ
+         * ============================================================================
+         */
+        function loadDatasetByKey(key) {
+            const ds = BUILTIN_DATASETS[key];
+            if (!ds) return;
+            AppState.currentDatasetKey = key;
+            AppState.currentDatasetName = ds.name;
+            AppState.geojsonData = JSON.parse(JSON.stringify(ds.geojson));
+            AppState.highlightedIndices.clear();
+            AppState.selectedFeatureIndex = null;
+            renderAll(true);
+            showToast(`Загружен датасет: ${ds.name}`, 'info');
+        }
+
+        function handleFileImport(file) {
+            if (!file) return;
+            const fileName = file.name.toLowerCase();
+            const reader = new FileReader();
+
+            reader.onload = (e) => {
+                try {
+                    const content = e.target.result;
+                    let parsed = null;
+                    if (fileName.endsWith('.kml')) {
+                        parsed = parseKmlToGeoJson(content);
+                    } else if (fileName.endsWith('.geojson') || fileName.endsWith('.json')) {
+                        const raw = JSON.parse(content);
+                        if (raw.type === 'FeatureCollection' && Array.isArray(raw.features)) parsed = raw;
+                        else if (raw.type === 'Feature') parsed = { type: 'FeatureCollection', features: [raw] };
+                        else throw new Error('Некорректный формат GeoJSON.');
+                    } else {
+                        throw new Error('Поддерживаются только .geojson, .json и .kml');
+                    }
+
+                    AppState.currentDatasetKey = 'custom';
+                    AppState.currentDatasetName = file.name;
+                    AppState.geojsonData = parsed;
+                    AppState.highlightedIndices.clear();
+                    AppState.selectedFeatureIndex = null;
+
+                    switchView('workspace');
+                    renderAll(true);
+                    showToast(`Импортирован файл «${file.name}» (${parsed.features.length} объектов)`, 'success');
+                    appendAiMessage(`📂 Загружен пользовательский файл **«${file.name}»** (${parsed.features.length} объектов). Нажмите **«ИИ-аудит»** для проверки координат или задайте вопрос в чате.`);
+                } catch (err) {
+                    showToast(`Ошибка: ${err.message}`, 'error');
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        function exportCurrentGeoJson() {
+            const dataStr = JSON.stringify(AppState.geojsonData, null, 2);
+            const blob = new Blob([dataStr], { type: 'application/geo+json;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `GeoVision_${AppState.currentDatasetName.replace(/[^a-zA-Zа-яА-Я0-9_-]/g, '_')}.geojson`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast('Файл GeoJSON экспортирован!', 'success');
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            initMap();
+            renderAll(false);
+            lucide.createIcons();
+
+            appendAiMessage(`Добро пожаловать в **GeoVision AI** (группа **ГИК 26-1**, КазГАСА)!\n\nСейчас открыт слой **«${AppState.currentDatasetName}»**. Нажмите **«ИИ-аудит»** для поиска дубликатов и высотных выбросов или выберите быстрый запрос ниже.`);
+
+            // Мобильное меню
+            document.getElementById('btn-mobile-menu').addEventListener('click', () => {
+                document.getElementById('mobile-nav').classList.toggle('hidden');
+            });
+
+            // Выбор датасета
+            document.getElementById('dataset-selector').addEventListener('change', (e) => loadDatasetByKey(e.target.value));
+
+            // Импорт файлов (с лендинга и из рабочей станции)
+            ['landing-file-upload', 'workspace-file-upload'].forEach(id => {
+                document.getElementById(id).addEventListener('change', (e) => {
+                    handleFileImport(e.target.files[0]);
+                    e.target.value = '';
+                });
+            });
+
+            // Drag & Drop на карту
+            const dropzone = document.getElementById('map-dropzone');
+            const overlay = document.getElementById('drop-overlay');
+            ['dragenter', 'dragover'].forEach(evt => dropzone.addEventListener(evt, e => { e.preventDefault(); overlay.classList.remove('hidden'); }));
+            ['dragleave', 'drop'].forEach(evt => dropzone.addEventListener(evt, e => { e.preventDefault(); overlay.classList.add('hidden'); }));
+            dropzone.addEventListener('drop', e => {
+                const file = e.dataTransfer?.files?.[0];
+                if (file) handleFileImport(file);
+            });
+
+            // Экспорт
+            document.getElementById('btn-export').addEventListener('click', exportCurrentGeoJson);
+
+            // Подложки карты
+            document.querySelectorAll('.basemap-btn').forEach(btn => btn.addEventListener('click', () => switchBasemap(btn.dataset.basemap)));
+
+            // Весь слой / Сброс фильтра
+            document.getElementById('btn-fit-bounds').addEventListener('click', () => {
+                if (geoJsonLayer && geoJsonLayer.getBounds().isValid()) map.fitBounds(geoJsonLayer.getBounds(), { padding: [45, 45], maxZoom: 17 });
+            });
+            document.getElementById('btn-clear-highlight').addEventListener('click', () => {
+                AppState.highlightedIndices.clear();
+                renderAll(false);
+            });
+
+            // Вкладки таблицы
+            const tabAttr = document.getElementById('tab-attributes');
+            const tabAnom = document.getElementById('tab-anomalies');
+            const panelAttr = document.getElementById('panel-attributes');
+            const panelAnom = document.getElementById('panel-anomalies');
+
+            tabAttr.addEventListener('click', () => {
+                tabAttr.className = 'px-2.5 py-1 rounded-lg text-xs font-semibold bg-sky-500/15 text-sky-600 dark:text-sky-400';
+                tabAnom.className = 'px-2.5 py-1 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-200/60 dark:hover:bg-slate-800 flex items-center gap-1.5';
+                panelAttr.classList.remove('hidden');
+                panelAnom.classList.add('hidden');
+            });
+            tabAnom.addEventListener('click', () => {
+                tabAnom.className = 'px-2.5 py-1 rounded-lg text-xs font-semibold bg-rose-500/15 text-rose-500 flex items-center gap-1.5';
+                tabAttr.className = 'px-2.5 py-1 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-200/60 dark:hover:bg-slate-800';
+                panelAnom.classList.remove('hidden');
+                panelAttr.classList.add('hidden');
+            });
+
+            // Поиск и автоочистка
+            document.getElementById('table-search').addEventListener('input', e => {
+                AppState.searchQuery = e.target.value;
+                renderAttributeTable();
+            });
+            document.getElementById('btn-fix-anomalies').addEventListener('click', autoFixAnomalies);
+
+            // Кнопки ИИ-инструментов и чипы
+            document.querySelectorAll('.ai-tool-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const act = btn.dataset.action;
+                    if (act === 'audit') processUserQuery('Найди аномалии');
+                    else if (act === 'spatial') processUserQuery('Выполни пространственный расчёт площади и высот');
+                    else if (act === 'report') processUserQuery('Сформируй технический отчёт по участку');
+                });
+            });
+            document.querySelectorAll('.quick-prompt').forEach(btn => btn.addEventListener('click', () => processUserQuery(btn.textContent.trim())));
+
+            // Чат
+            document.getElementById('chat-form').addEventListener('submit', e => {
+                e.preventDefault();
+                const input = document.getElementById('chat-input');
+                const val = input.value.trim();
+                if (!val) return;
+                input.value = '';
+                processUserQuery(val);
+            });
+            document.getElementById('btn-clear-chat').addEventListener('click', () => {
+                document.getElementById('chat-messages').innerHTML = '';
+                appendAiMessage('История чата очищена. Готов к анализу геоданных!');
+            });
+
+            // Тема
+            document.getElementById('btn-theme').addEventListener('click', () => {
+                document.documentElement.classList.toggle('dark');
+                if (map) setTimeout(() => map.invalidateSize(), 150);
+            });
+
+            // Модальное окно API Key
+            const apiModal = document.getElementById('api-modal');
+            document.getElementById('btn-api-settings').addEventListener('click', () => apiModal.classList.remove('hidden'));
+            document.getElementById('btn-close-api').addEventListener('click', () => apiModal.classList.add('hidden'));
+            document.getElementById('btn-save-api').addEventListener('click', () => {
+                AppState.customGeminiKey = document.getElementById('custom-api-key').value.trim();
+                apiModal.classList.add('hidden');
+                showToast(AppState.customGeminiKey ? 'Ключ Gemini API сохранён!' : 'Используется встроенный движок.', 'success');
+            });
+        });
+    </script>
+</body>
+</html>
