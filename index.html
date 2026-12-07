@@ -1,472 +1,341 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="ru" class="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>GeoVision AI — Web-ГИС и ИИ-аудит GeoJSON / KML | ГИК 26-1 КазГАСА</title>
-
-  <!-- Шрифты Inter и JetBrains Mono -->
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
-
-  <!-- Tailwind CSS -->
+  <title>GeoVision AI — Web-ГИС, СК-42/МСК и 3-язычный ИИ-аудит GeoJSON / KML | ГИК 26-1 КазГАСА</title>
   <script src="https://cdn.tailwindcss.com"></script>
-
-  <!-- Font Awesome 6 -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
-
-  <!-- Leaflet 1.9.4 + MarkerCluster -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
-  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" crossorigin="" />
-  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" crossorigin="" />
-
-  <script>
-    tailwind.config = {
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['Inter', 'sans-serif'],
-            mono: ['JetBrains Mono', 'monospace'],
-          }
-        }
-      }
-    };
-  </script>
-
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
   <style>
-    * { box-sizing: border-box; }
-    body {
-      background-color: #0b1120;
-      color: #f8fafc;
-      font-family: 'Inter', sans-serif;
-      margin: 0;
-      padding: 0;
-      overflow-x: hidden;
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap');
+    body { font-family: 'Inter', sans-serif; background-color: #0b1120; color: #f1f5f9; }
+    .font-mono { font-family: 'JetBrains Mono', monospace; }
+    #map { height: 100%; width: 100%; z-index: 1; background: #0f172a; }
+    .leaflet-popup-content-wrapper, .leaflet-popup-tip {
+      background: #1e293b; color: #f8fafc; border: 1px solid #334155; box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+    }
+    .pulse-marker {
+      width: 20px; height: 20px; border-radius: 50%;
+      background: rgba(244, 63, 94, 0.9); border: 2px solid #fff;
+      box-shadow: 0 0 0 rgba(244, 63, 94, 0.7);
+      animation: pulse-ring 1.5s infinite;
+    }
+    .highlight-marker {
+      width: 20px; height: 20px; border-radius: 50%;
+      background: rgba(56, 189, 248, 0.95); border: 2px solid #fff;
+      box-shadow: 0 0 0 rgba(56, 189, 248, 0.8);
+      animation: pulse-blue 1.4s infinite;
+    }
+    @keyframes pulse-ring {
+      0% { box-shadow: 0 0 0 0 rgba(244, 63, 94, 0.75); }
+      70% { box-shadow: 0 0 0 14px rgba(244, 63, 94, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(244, 63, 94, 0); }
+    }
+    @keyframes pulse-blue {
+      0% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.8); }
+      70% { box-shadow: 0 0 0 14px rgba(56, 189, 248, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0); }
     }
     ::-webkit-scrollbar { width: 6px; height: 6px; }
-    ::-webkit-scrollbar-track { background: #0b1120; }
-    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 9999px; }
-    ::-webkit-scrollbar-thumb:hover { background: #475569; }
-
-    #map {
-      width: 100%;
-      height: 100%;
-      min-height: 320px;
-      z-index: 1;
-      background: #0f172a;
-    }
-    .leaflet-popup-content-wrapper, .leaflet-popup-tip {
-      background: #111827;
-      color: #f8fafc;
-      border: 1px solid #334155;
-      border-radius: 10px;
-    }
-    .leaflet-control-attribution {
-      background: rgba(11, 17, 32, 0.85) !important;
-      color: #94a3b8 !important;
-      font-size: 10px;
-    }
-    .leaflet-control-attribution a { color: #38bdf8 !important; }
-
-    .marker-cluster-small, .marker-cluster-medium, .marker-cluster-large {
-      background-color: rgba(14, 165, 233, 0.35);
-    }
-    .marker-cluster-small div, .marker-cluster-medium div, .marker-cluster-large div {
-      background-color: #0ea5e9;
-      color: #ffffff;
-      font-weight: 700;
-      font-family: 'JetBrains Mono', monospace;
-    }
-
-    @keyframes pulseDanger {
-      0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.85); }
-      70% { box-shadow: 0 0 0 12px rgba(239, 68, 68, 0); }
-      100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
-    }
-    .anomaly-pin {
-      animation: pulseDanger 1.8s infinite;
-      border-radius: 50%;
-    }
+    ::-webkit-scrollbar-track { background: #0f172a; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+    .projector-mode #bottom-panel { display: none !important; }
+    .projector-mode #map-wrapper { height: calc(100vh - 118px) !important; }
   </style>
 </head>
-<body class="min-h-screen flex flex-col bg-[#0b1120] text-slate-100">
+<body class="min-h-screen flex flex-col selection:bg-sky-500/30 selection:text-sky-200">
 
-  <!-- ШАПКА ПРИЛОЖЕНИЯ -->
-  <header class="sticky top-0 z-40 bg-[#0b1120]/95 backdrop-blur border-b border-slate-800 px-3 sm:px-6 py-2.5">
-    <div class="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-2">
-      <!-- Логотип -->
+  <!-- TOP NAVIGATION -->
+  <header class="sticky top-0 z-50 bg-[#0b1120]/95 backdrop-blur border-b border-slate-800 px-4 py-2.5">
+    <div class="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-3">
       <div class="flex items-center gap-3">
-        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-sky-500 to-emerald-500 flex items-center justify-center shadow-lg shadow-sky-500/20">
-          <i class="fa-solid fa-satellite-dish text-white text-base"></i>
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-sky-500 to-emerald-500 flex items-center justify-center text-white font-extrabold shadow-lg shadow-sky-500/20">
+          <i class="fa-solid fa-earth-asia"></i>
         </div>
         <div>
           <div class="flex items-center gap-2">
-            <span class="font-extrabold text-base sm:text-lg tracking-tight text-white">GeoVision <span class="text-sky-400">AI</span></span>
-            <span class="hidden md:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-sky-500/15 text-sky-400 border border-sky-500/30">
-              ГИК 26-1 · КазГАСА
-            </span>
+            <span class="font-extrabold text-white tracking-tight text-base">GeoVision AI</span>
+            <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-300 border border-sky-500/30">ГИК 26-1 • КазГАСА</span>
           </div>
-          <p class="text-[11px] text-slate-400 hidden sm:block">Web-ГИС, СК-42/МСК и 3-язычный ИИ-аудит GeoJSON / KML</p>
+          <p class="text-[11px] text-slate-400">Web-ГИС, СК-42/МСК и 3-язычный ИИ-аудит GeoJSON / KML</p>
         </div>
       </div>
 
-      <!-- Переключатель вкладок и статус Gemini API -->
       <div class="flex items-center gap-2">
-        <nav class="flex bg-[#111827] p-1 rounded-xl border border-slate-800">
-          <button id="tab-landing-btn" onclick="switchView('landing')" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition text-slate-400 hover:text-white">
-            <i class="fa-solid fa-compass mr-1.5"></i>О платформе
-          </button>
-          <button id="tab-workstation-btn" onclick="switchView('workstation')" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition bg-sky-500 text-white shadow">
-            <i class="fa-solid fa-map-location-dot mr-1.5"></i>Рабочая станция ГИС
-          </button>
-        </nav>
-
-        <button onclick="openApiModal()" id="api-status-btn" title="Настройка API-ключа Gemini (AQ.Ab... / AIza...)" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#111827] hover:bg-slate-800 border border-slate-700 text-xs font-medium transition">
-          <span id="api-dot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
-          <span class="hidden md:inline" id="api-status-text">Автономный движок</span>
-          <i class="fa-solid fa-key text-slate-400 text-xs"></i>
+        <button id="tab-landing-btn" onclick="switchView('landing')" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:bg-slate-800 transition">
+          <i class="fa-solid fa-circle-info mr-1.5 text-sky-400"></i>О платформе
+        </button>
+        <button id="tab-studio-btn" onclick="switchView('studio')" class="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-sky-500 text-white shadow-md shadow-sky-500/25 hover:bg-sky-400 transition">
+          <i class="fa-solid fa-layer-group mr-1.5"></i>Рабочая станция ГИС
+        </button>
+        <button id="api-status-badge" onclick="openApiModal()" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800/90 border border-slate-700 text-slate-300 hover:border-sky-500/50 transition flex items-center gap-1.5">
+          <span id="api-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+          <span id="api-badge-text">Gemini API: Автономно</span>
+          <i class="fa-solid fa-key text-[10px] text-slate-400 ml-0.5"></i>
         </button>
       </div>
     </div>
   </header>
 
-  <!-- КОНТЕЙНЕР ВСПЛЫВАЮЩИХ УВЕДОМЛЕНИЙ -->
-  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm pointer-events-none"></div>
+  <!-- LANDING VIEW -->
+  <main id="view-landing" class="hidden flex-1 max-w-6xl mx-auto px-4 py-10 space-y-12">
+    <section class="text-center space-y-5 py-6">
+      <span class="inline-block text-xs font-semibold px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-300 border border-emerald-500/30">
+        Экзаменационный проект по «Основам ИИ» • КазГАСА (ГИК 26-1)
+      </span>
+      <h1 class="text-3xl md:text-5xl font-extrabold text-white tracking-tight leading-tight">
+        Интеллектуальный веб-просмотрщик <span class="text-transparent bg-clip-text bg-gradient-to-r from-sky-400 to-emerald-400">GeoJSON и KML</span> для геодезистов и кадастра
+      </h1>
+      <p class="text-slate-300 max-w-3xl mx-auto text-sm md:text-base leading-relaxed">
+        Открывайте полевые съёмки в WGS 84 и местных системах координат (СК-42 / МСК) прямо в браузере без установки QGIS и ArcGIS. Встроенный ИИ-геоаналитик находит дубликаты пикетов, выбросы высот Z, рассчитывает сферические площади и отвечает на русском, казахском и английском языках.
+      </p>
+      <div class="flex flex-wrap justify-center gap-3 pt-2">
+        <button onclick="switchView('studio')" class="px-6 py-3 rounded-xl bg-sky-500 hover:bg-sky-400 text-white font-bold text-sm shadow-lg shadow-sky-500/25 transition">
+          <i class="fa-solid fa-rocket mr-2"></i>Открыть ИИ-просмотрщик
+        </button>
+        <button onclick="switchView('studio'); document.getElementById('file-input').click();" class="px-6 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-sm border border-slate-700 transition">
+          <i class="fa-solid fa-file-arrow-up mr-2 text-emerald-400"></i>Загрузить GeoJSON / KML
+        </button>
+      </div>
+    </section>
 
-  <!-- ===================================================================== -->
-  <!-- РАБОЧАЯ СТАНЦИЯ ГИС (ОТКРЫТА ПО УМОЛЧАНИЮ ДЛЯ ЗАЩИТЫ)                -->
-  <!-- ===================================================================== -->
-  <main id="view-workstation" class="flex-1 flex flex-col max-w-[1600px] w-full mx-auto px-2 sm:px-4 py-2.5 gap-2.5">
+    <section class="grid md:grid-cols-3 gap-4">
+      <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-5 space-y-2">
+        <div class="text-sky-400 font-bold text-sm"><i class="fa-solid fa-compass-drafting mr-2"></i>WGS 84 + СК-42 / МСК</div>
+        <p class="text-xs text-slate-400 leading-relaxed">Автоматический пересчёт плоских прямоугольных координат (зоны 13 Астана и 14 Алматы) и исправление перепутанных осей широты/долготы.</p>
+      </div>
+      <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-5 space-y-2">
+        <div class="text-emerald-400 font-bold text-sm"><i class="fa-solid fa-wand-magic-sparkles mr-2"></i>ИИ-аудит с учётом рельефа</div>
+        <p class="text-xs text-slate-400 leading-relaxed">Медианный анализ высот Z с режимами для равнины и гор Алматы, поиск дубликатов пикетов, автоочистка и кнопка отмены Undo.</p>
+      </div>
+      <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-5 space-y-2">
+        <div class="text-violet-400 font-bold text-sm"><i class="fa-solid fa-language mr-2"></i>3-язычный ИИ (RU / KZ / EN)</div>
+        <p class="text-xs text-slate-400 leading-relaxed">Интеграция с актуальными моделями Google Gemini (динамический выбор модели для ключей AQ.Ab... и AIza...) + автономный режим.</p>
+      </div>
+    </section>
+  </main>
 
-    <!-- ПАНЕЛЬ ИНСТРУМЕНТОВ -->
-    <div class="bg-[#111827] border border-slate-800 rounded-2xl p-2.5 flex flex-wrap items-center justify-between gap-2 shadow-lg">
-      <!-- Левая группа -->
+  <!-- GIS WORKSTATION VIEW -->
+  <main id="view-studio" class="flex-1 flex flex-col max-w-[1600px] w-full mx-auto px-3 py-2.5 gap-2.5">
+
+    <!-- TOOLBAR -->
+    <div class="bg-slate-900/90 border border-slate-800 rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2">
       <div class="flex flex-wrap items-center gap-2">
-        <select id="dataset-select" onchange="loadPresetDataset(this.value)" class="bg-[#0b1120] border border-slate-700 text-slate-100 text-xs sm:text-sm rounded-xl px-3 py-2 focus:outline-none focus:border-sky-500 max-w-[260px] sm:max-w-xs">
+        <select id="dataset-select" onchange="loadPresetDataset(this.value)" class="bg-slate-800 border border-slate-700 text-slate-100 text-xs rounded-lg px-2.5 py-1.5 font-medium focus:outline-none focus:border-sky-500">
           <option value="astana">1. Кадастровая съёмка: Участок №14 (Астана) [с аномалиями]</option>
           <option value="almaty">2. Пункты ГГС и нивелирная сеть (Алматы)</option>
-          <option value="lep">3. Инженерные сети и трасса ЛЭП (Предгорье Алматы)</option>
+          <option value="lep">3. Инженерные сети и трасса ЛЭП (СК-42 тест)</option>
         </select>
 
-        <label class="cursor-pointer inline-flex items-center gap-1.5 bg-sky-500 hover:bg-sky-600 text-white font-semibold text-xs sm:text-sm px-3.5 py-2 rounded-xl transition shadow shadow-sky-500/20">
-          <i class="fa-solid fa-file-import"></i>
-          <span>Импорт GeoJSON/KML</span>
-          <input type="file" id="file-input" accept=".geojson,.json,.kml" class="hidden" onchange="handleFileUpload(event)" />
-        </label>
+        <input type="file" id="file-input" accept=".geojson,.json,.kml" class="hidden" onchange="handleFileUpload(event)" />
+        <button onclick="document.getElementById('file-input').click()" class="px-3 py-1.5 rounded-lg bg-sky-500 hover:bg-sky-400 text-white text-xs font-bold transition flex items-center gap-1.5">
+          <i class="fa-solid fa-upload"></i>Импорт GeoJSON/KML
+        </button>
 
-        <!-- Селектор СК -->
-        <div class="flex items-center gap-1 bg-[#0b1120] border border-slate-700 rounded-xl px-2.5 py-1.5" title="Система координат загружаемого файла">
-          <span class="text-[11px] text-slate-400 hidden xl:inline">СК:</span>
-          <select id="crs-select" onchange="reprocessCurrentWithCrs()" class="bg-transparent text-xs text-sky-300 font-mono focus:outline-none">
-            <option value="AUTO">Авто (WGS84 / МСК)</option>
-            <option value="WGS84">WGS 84 (EPSG:4326)</option>
-            <option value="SK42_Z13">СК-42 / МСК Зона 13 (Астана)</option>
-            <option value="SK42_Z14">СК-42 / МСК Зона 14 (Алматы)</option>
+        <div class="flex items-center gap-1 bg-slate-800/90 border border-slate-700 rounded-lg px-2 py-1">
+          <span class="text-[11px] text-slate-400">СК:</span>
+          <select id="crs-select" onchange="reprocessCurrentDataset()" class="bg-transparent text-xs text-sky-300 font-semibold focus:outline-none">
+            <option value="auto">Авто (WGS84 / МСК)</option>
+            <option value="wgs84">WGS 84 (град.)</option>
+            <option value="sk42_13">СК-42 / МСК Зона 13 (Астана)</option>
+            <option value="sk42_14">СК-42 / МСК Зона 14 (Алматы)</option>
           </select>
         </div>
 
-        <!-- Экспорт -->
-        <div class="flex items-center gap-1.5">
-          <button onclick="exportData('geojson')" class="inline-flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-medium px-3 py-2 rounded-xl transition" title="Скачать очищенный GeoJSON">
-            <i class="fa-solid fa-download text-emerald-400"></i>
-            <span>.geojson</span>
+        <div class="flex items-center gap-1">
+          <button onclick="exportGeoJSON()" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-semibold transition" title="Скачать очищенный GeoJSON">
+            <i class="fa-solid fa-download mr-1 text-emerald-400"></i>.geojson
           </button>
-          <button onclick="exportData('kml')" class="inline-flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-medium px-3 py-2 rounded-xl transition" title="Скачать очищенный KML">
-            <i class="fa-solid fa-file-code text-sky-400"></i>
-            <span>.kml</span>
+          <button onclick="exportKML()" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-semibold transition" title="Скачать KML для Google Earth">
+            <i class="fa-solid fa-download mr-1 text-sky-400"></i>.kml
           </button>
         </div>
       </div>
 
-      <!-- Правая группа: Метрики, Undo, Проектор -->
-      <div class="flex flex-wrap items-center gap-2">
-        <div class="flex items-center gap-2 bg-[#0b1120] border border-slate-800 rounded-xl px-3 py-1.5 text-xs font-mono">
-          <span class="text-slate-400">Объектов: <strong id="stat-count" class="text-white">0</strong></span>
-          <span class="text-slate-700">|</span>
-          <span class="text-slate-400">Площадь: <strong id="stat-area" class="text-sky-400">0 га</strong></span>
-          <span class="text-slate-700 hidden sm:inline">|</span>
-          <span class="text-slate-400 hidden sm:inline">Z: <strong id="stat-z" class="text-slate-200">0 / 0 м</strong></span>
-          <span class="text-slate-700">|</span>
-          <span class="text-slate-400">Качество: <strong id="stat-quality" class="text-emerald-400">100%</strong></span>
+      <!-- KPI METRICS & UNDO / PROJECTOR -->
+      <div class="flex flex-wrap items-center gap-3 text-xs">
+        <div class="flex items-center gap-3 bg-slate-950/70 border border-slate-800 rounded-lg px-3 py-1 font-mono">
+          <span>Объектов: <strong id="stat-count" class="text-white">0</strong></span>
+          <span class="text-slate-600">|</span>
+          <span>Площадь: <strong id="stat-area" class="text-sky-400">0.00 га</strong></span>
+          <span class="text-slate-600">|</span>
+          <span>Z: <strong id="stat-z" class="text-emerald-400">—</strong></span>
+          <span class="text-slate-600">|</span>
+          <span>Качество: <strong id="stat-quality" class="text-emerald-400">100%</strong></span>
         </div>
 
-        <button id="undo-btn" onclick="undoLastAction()" disabled class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-300 hover:bg-amber-500/25 disabled:opacity-35 disabled:pointer-events-none text-xs font-semibold transition" title="Отменить последнее исправление (вернуть исходные точки)">
-          <i class="fa-solid fa-rotate-left"></i>
-          <span class="hidden md:inline">Undo</span>
+        <button id="undo-btn" onclick="undoLastAction()" disabled class="px-2.5 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-slate-300 text-xs font-semibold disabled:opacity-40 hover:bg-slate-700 transition" title="Отменить последнее исправление">
+          <i class="fa-solid fa-rotate-left mr-1"></i>Undo
         </button>
 
-        <button id="compact-btn" onclick="toggleCompactMode()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-semibold transition" title="Компактный вид для проектора 1280×720">
-          <i class="fa-solid fa-expand text-sky-400"></i>
-          <span class="hidden lg:inline" id="compact-btn-text">Режим проектора</span>
+        <button onclick="toggleProjectorMode()" id="projector-btn" class="px-2.5 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-slate-300 text-xs font-semibold hover:bg-slate-700 transition" title="Свернуть нижнюю таблицу для проектора">
+          <i class="fa-solid fa-expand mr-1 text-sky-400"></i>Режим проектора
         </button>
       </div>
     </div>
 
-    <!-- РАБОЧАЯ ОБЛАСТЬ: КАРТА + ТАБЛИЦА (8 КОЛОНОК) И 3-ЯЗЫЧНЫЙ ИИ-ЧАТ (4 КОЛОНКИ) -->
-    <div class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-2.5 min-h-[560px]">
+    <!-- MAIN WORKSPACE GRID -->
+    <div class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-2.5 min-h-[580px]">
 
-      <!-- ЛЕВАЯ КОЛОНКА -->
-      <div class="lg:col-span-8 flex flex-col gap-2.5 min-h-[420px]">
+      <!-- LEFT/CENTER: MAP + BOTTOM TABLE (8 cols) -->
+      <div class="lg:col-span-8 flex flex-col gap-2.5">
 
-        <!-- КАРТА -->
-        <div id="map-wrapper" class="relative flex-1 min-h-[340px] rounded-2xl overflow-hidden border border-slate-800 bg-[#111827] shadow-xl">
-          <div id="map-loader" class="hidden absolute inset-0 z-30 bg-[#0b1120]/80 backdrop-blur-sm flex flex-col items-center justify-center gap-2">
-            <i class="fa-solid fa-circle-notch fa-spin text-3xl text-sky-400"></i>
-            <p class="text-xs font-semibold text-slate-200">Обработка геометрии и кластеризация точек...</p>
+        <!-- MAP CONTAINER -->
+        <div id="map-wrapper" class="relative h-[390px] lg:h-[430px] rounded-xl overflow-hidden border border-slate-800 shadow-xl">
+          <div id="map"></div>
+
+          <!-- DROPZONE OVERLAY -->
+          <div id="drop-overlay" class="hidden absolute inset-0 z-[1000] bg-sky-950/90 backdrop-blur-sm border-2 border-dashed border-sky-400 flex flex-col items-center justify-center text-center p-4">
+            <i class="fa-solid fa-cloud-arrow-up text-4xl text-sky-400 mb-2"></i>
+            <p class="text-base font-bold text-white">Отпустите файл GeoJSON или KML для импорта</p>
+            <p class="text-xs text-sky-200 mt-1">Поддерживаются WGS 84 и плоские координаты СК-42 / МСК</p>
           </div>
 
-          <div class="absolute top-3 left-12 z-20 flex flex-wrap items-center gap-1.5">
-            <button onclick="fitMapBounds()" class="bg-[#111827]/95 hover:bg-slate-800 text-white border border-slate-700 rounded-xl px-3 py-1.5 text-xs font-semibold shadow-lg transition">
+          <!-- MAP TOP CONTROLS -->
+          <div class="absolute top-2.5 left-12 z-[500] flex flex-wrap items-center gap-1.5">
+            <button onclick="fitMapToLayer()" class="px-2.5 py-1 rounded-lg bg-slate-900/90 hover:bg-slate-800 text-white text-xs font-semibold border border-slate-700 shadow">
               <i class="fa-solid fa-maximize mr-1 text-sky-400"></i>Весь слой
             </button>
-            <button id="clear-filter-btn" onclick="resetFilter()" class="hidden bg-rose-600 hover:bg-rose-700 text-white rounded-xl px-3 py-1.5 text-xs font-semibold shadow-lg transition">
+            <button id="clear-filter-btn" onclick="clearHighlightFilter()" class="hidden px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold shadow">
               <i class="fa-solid fa-filter-circle-xmark mr-1"></i>Сбросить фильтр ИИ
             </button>
-            <button id="cluster-toggle-btn" onclick="toggleClustering()" class="bg-[#111827]/95 hover:bg-slate-800 text-slate-200 border border-slate-700 rounded-xl px-3 py-1.5 text-xs font-medium shadow-lg transition">
-              <i class="fa-solid fa-circle-nodes mr-1 text-emerald-400"></i><span id="cluster-label">Кластеры: Авто</span>
+            <button id="cluster-toggle-btn" onclick="toggleClustering()" class="px-2.5 py-1 rounded-lg bg-slate-900/90 hover:bg-slate-800 text-slate-200 text-xs font-semibold border border-slate-700 shadow">
+              <i class="fa-solid fa-circle-nodes mr-1 text-emerald-400"></i>Кластеры: <span id="cluster-state">Авто</span>
             </button>
           </div>
 
-          <!-- Подложки -->
-          <div class="absolute top-3 right-3 z-20 flex bg-[#111827]/95 p-1 rounded-xl border border-slate-700 shadow-lg">
-            <button onclick="setBaseLayer('osm')" id="layer-osm" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-sky-500 text-white transition">Схема</button>
-            <button onclick="setBaseLayer('sat')" id="layer-sat" class="px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition">Спутник</button>
-            <button onclick="setBaseLayer('topo')" id="layer-topo" class="px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition">Топо</button>
+          <!-- BASEMAP SWITCHER -->
+          <div class="absolute top-2.5 right-2.5 z-[500] flex rounded-lg overflow-hidden border border-slate-700 bg-slate-900/90 shadow">
+            <button onclick="setBasemap('osm')" id="bm-osm" class="px-2.5 py-1 text-xs font-semibold bg-sky-500 text-white">Схема</button>
+            <button onclick="setBasemap('sat')" id="bm-sat" class="px-2.5 py-1 text-xs font-semibold text-slate-300 hover:bg-slate-800">Спутник</button>
+            <button onclick="setBasemap('topo')" id="bm-topo" class="px-2.5 py-1 text-xs font-semibold text-slate-300 hover:bg-slate-800">Топо</button>
           </div>
 
-          <!-- Drag & Drop оверлей -->
-          <div id="drop-overlay" class="hidden absolute inset-0 z-30 bg-sky-500/20 border-2 border-dashed border-sky-400 backdrop-blur-sm flex items-center justify-center pointer-events-none">
-            <div class="bg-[#111827] px-6 py-4 rounded-2xl border border-sky-400 text-center shadow-2xl">
-              <i class="fa-solid fa-cloud-arrow-up text-3xl text-sky-400 mb-2"></i>
-              <p class="font-bold text-sm text-white">Отпустите файл .geojson или .kml для загрузки</p>
-            </div>
+          <!-- COORDINATE BAR -->
+          <div class="absolute bottom-2 left-2.5 z-[500] bg-slate-900/90 border border-slate-700 rounded-lg px-2.5 py-1 text-[11px] font-mono text-slate-300">
+            <span id="active-crs-label" class="text-sky-400 font-semibold">WGS 84 (EPSG:4326)</span> •
+            <span id="cursor-coords">Широта: 51.12920° • Долгота: 71.42960°</span>
           </div>
-
-          <div class="absolute bottom-2 left-2 z-20 bg-[#111827]/90 border border-slate-700/80 rounded-lg px-2.5 py-1 text-[11px] font-mono text-slate-300 pointer-events-none">
-            <span id="cursor-coords">WGS 84 (EPSG:4326) · Наведите курсор на карту</span>
-          </div>
-
-          <div id="map"></div>
         </div>
 
-        <!-- НИЖНЯЯ ТАБЛИЦА АТРИБУТОВ -->
-        <div id="table-panel" class="bg-[#111827] border border-slate-800 rounded-2xl flex flex-col overflow-hidden transition-all duration-200" style="height: 220px;">
-          <div class="px-3 py-2 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2 bg-[#0f172a]">
+        <!-- BOTTOM PANEL: ATTRIBUTES & ANOMALY LOG -->
+        <div id="bottom-panel" class="bg-slate-900/90 border border-slate-800 rounded-xl flex flex-col h-[230px]">
+          <div class="px-3 py-2 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
             <div class="flex items-center gap-2">
-              <button onclick="switchBottomTab('all')" id="btab-all" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-sky-500/20 text-sky-400 border border-sky-500/30">
-                Таблица атрибутов (<span id="tab-all-count">0</span>)
+              <button onclick="switchBottomTab('table')" id="btab-table" class="px-2.5 py-1 rounded-lg bg-slate-800 text-sky-400 text-xs font-bold">
+                Таблица атрибутов (<span id="table-count">0</span>)
               </button>
-              <button onclick="switchBottomTab('anomalies')" id="btab-anomalies" class="px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-400 hover:text-white flex items-center gap-1.5">
-                <span>Журнал аномалий ИИ</span>
-                <span id="anomaly-badge" class="px-1.5 py-0.2 rounded-full text-[10px] bg-slate-800 text-slate-300 font-mono">0</span>
+              <button onclick="switchBottomTab('anomalies')" id="btab-anomalies" class="px-2.5 py-1 rounded-lg text-slate-400 hover:text-white text-xs font-semibold flex items-center gap-1.5">
+                Журнал аномалий ИИ
+                <span id="anomaly-badge" class="px-1.5 py-0.2 rounded-full bg-rose-500/20 text-rose-400 font-mono text-[11px]">0</span>
               </button>
             </div>
 
             <div class="flex items-center gap-2">
-              <input type="text" id="table-search" oninput="renderTable()" placeholder="Поиск по ID, названию..." class="bg-[#0b1120] border border-slate-700 rounded-lg px-2.5 py-1 text-xs text-slate-200 focus:outline-none focus:border-sky-500 w-36 sm:w-48" />
-              <button id="quick-fix-table-btn" onclick="autoFixAnomalies()" class="hidden inline-flex items-center gap-1 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold px-2.5 py-1 rounded-lg transition shadow">
-                <i class="fa-solid fa-wand-magic-sparkles"></i>
-                <span>Исправить всё</span>
-              </button>
-              <button onclick="toggleTableHeight()" class="text-slate-400 hover:text-white px-1.5 py-1 text-xs" title="Свернуть/развернуть таблицу">
-                <i id="table-collapse-icon" class="fa-solid fa-chevron-down"></i>
+              <input type="text" id="table-search" oninput="renderAttributeTable()" placeholder="Поиск по ID, названию..." class="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1 text-xs text-slate-200 focus:outline-none focus:border-sky-500 w-44" />
+              <button onclick="fixAllAnomalies()" class="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition shadow">
+                <i class="fa-solid fa-wand-magic-sparkles mr-1"></i>Исправить всё
               </button>
             </div>
           </div>
 
-          <div class="flex-1 overflow-auto">
+          <div id="tab-content-table" class="flex-1 overflow-auto">
             <table class="w-full text-left border-collapse text-xs">
-              <thead class="sticky top-0 bg-[#111827] text-slate-400 border-b border-slate-800 font-mono text-[11px] uppercase">
+              <thead class="bg-slate-950/80 text-slate-400 sticky top-0">
                 <tr>
-                  <th class="py-2 px-3">#</th>
-                  <th class="py-2 px-3">Статус ИИ</th>
-                  <th class="py-2 px-3">ID</th>
-                  <th class="py-2 px-3">Название</th>
-                  <th class="py-2 px-3">Тип геометрии</th>
-                  <th class="py-2 px-3">Кадастр / Код</th>
-                  <th class="py-2 px-3">Высота Z (м)</th>
-                  <th class="py-2 px-3">Координаты (WGS 84)</th>
+                  <th class="py-1.5 px-2.5 font-semibold">#</th>
+                  <th class="py-1.5 px-2.5 font-semibold">Статус ИИ</th>
+                  <th class="py-1.5 px-2.5 font-semibold">ID</th>
+                  <th class="py-1.5 px-2.5 font-semibold">Название</th>
+                  <th class="py-1.5 px-2.5 font-semibold">Тип геометрии</th>
+                  <th class="py-1.5 px-2.5 font-semibold">Кадастр / Код</th>
+                  <th class="py-1.5 px-2.5 font-semibold">Высота Z (м)</th>
+                  <th class="py-1.5 px-2.5 font-semibold">Координаты (WGS 84)</th>
                 </tr>
               </thead>
-              <tbody id="attributes-tbody" class="divide-y divide-slate-800/70 font-mono text-[11px]"></tbody>
+              <tbody id="attribute-tbody" class="divide-y divide-slate-800/70 font-mono text-[11px]"></tbody>
             </table>
           </div>
+
+          <div id="tab-content-anomalies" class="hidden flex-1 overflow-auto p-3 space-y-2 text-xs"></div>
         </div>
       </div>
 
-      <!-- ПРАВАЯ КОЛОНКА: ТРЁХЪЯЗЫЧНЫЙ ИИ-ГЕОАНАЛИТИК (RU / KZ / EN) -->
-      <aside class="lg:col-span-4 bg-[#111827] border border-slate-800 rounded-2xl flex flex-col overflow-hidden shadow-xl min-h-[480px]">
-        <!-- Заголовок и переключатель языка ИИ -->
-        <div class="p-3 border-b border-slate-800 bg-gradient-to-r from-[#0f172a] to-[#111827] flex items-center justify-between gap-2">
+      <!-- RIGHT COLUMN: 3-LANGUAGE AI GEO-ANALYST (4 cols) -->
+      <div class="lg:col-span-4 bg-slate-900/95 border border-slate-800 rounded-xl flex flex-col h-[670px]">
+        <!-- AI HEADER + LANGUAGE SWITCHER -->
+        <div class="p-3 border-b border-slate-800 flex items-center justify-between gap-2">
           <div class="flex items-center gap-2">
-            <div class="w-8 h-8 rounded-xl bg-sky-500/20 border border-sky-500/40 flex items-center justify-center text-sky-400 shrink-0">
-              <i class="fa-solid fa-robot"></i>
+            <div class="w-8 h-8 rounded-lg bg-sky-500/20 border border-sky-500/30 flex items-center justify-center text-sky-400">
+              <i class="fa-solid fa-brain"></i>
             </div>
             <div>
-              <h2 class="text-sm font-bold text-white flex items-center gap-1.5">
-                <span id="ai-panel-title">ИИ-Геоаналитик</span>
-                <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+              <h2 id="ui-ai-title" class="text-xs font-extrabold text-white flex items-center gap-1.5">
+                ИИ-Геоаналитик
+                <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
               </h2>
-              <p class="text-[10px] text-slate-400">Gemini 2.5 Flash + Spatial Engine</p>
+              <p id="ui-ai-subtitle" class="text-[10px] text-slate-400">Gemini Dynamic + Spatial Engine</p>
             </div>
           </div>
 
-          <!-- Переключатель языка ИИ: RU | KZ | EN -->
-          <div class="flex items-center gap-1.5">
-            <div class="flex bg-[#0b1120] p-0.5 rounded-lg border border-slate-700 text-[11px] font-bold">
-              <button onclick="setAiLanguage('ru')" id="lang-btn-ru" class="px-2 py-1 rounded-md bg-sky-500 text-white transition">RU</button>
-              <button onclick="setAiLanguage('kz')" id="lang-btn-kz" class="px-2 py-1 rounded-md text-slate-400 hover:text-white transition">KZ</button>
-              <button onclick="setAiLanguage('en')" id="lang-btn-en" class="px-2 py-1 rounded-md text-slate-400 hover:text-white transition">EN</button>
-            </div>
-            <button onclick="clearChat()" class="text-slate-400 hover:text-white p-1.5 rounded-lg hover:bg-slate-800 transition" title="Очистить чат">
-              <i class="fa-solid fa-rotate-right text-xs"></i>
-            </button>
+          <!-- LANGUAGE SWITCHER (RU / KZ / EN) -->
+          <div class="flex items-center bg-slate-950 border border-slate-700 rounded-lg p-0.5 text-[11px] font-bold">
+            <button onclick="setLanguage('ru')" id="lang-ru" class="px-2 py-0.5 rounded bg-sky-500 text-white transition">RU</button>
+            <button onclick="setLanguage('kz')" id="lang-kz" class="px-2 py-0.5 rounded text-slate-400 hover:text-white transition">KZ</button>
+            <button onclick="setLanguage('en')" id="lang-en" class="px-2 py-0.5 rounded text-slate-400 hover:text-white transition">EN</button>
           </div>
         </div>
 
-        <!-- Режим рельефа Z -->
-        <div class="px-3 py-2 bg-[#0b1120] border-b border-slate-800 flex items-center justify-between gap-2 text-xs">
-          <span class="text-slate-400 text-[11px]" id="relief-label"><i class="fa-solid fa-mountain-sun text-sky-400 mr-1"></i>Режим рельефа Z:</span>
-          <select id="relief-mode" onchange="runAiAudit(false)" class="bg-[#111827] border border-slate-700 rounded-lg px-2 py-1 text-[11px] text-slate-200 focus:outline-none focus:border-sky-500">
+        <!-- RELIEF TOLERANCE SELECTOR -->
+        <div class="px-3 py-1.5 bg-slate-950/60 border-b border-slate-800 flex items-center justify-between text-[11px]">
+          <span id="ui-relief-label" class="text-slate-400"><i class="fa-solid fa-mountain mr-1 text-sky-400"></i>Режим рельефа Z:</span>
+          <select id="relief-mode" onchange="runSpatialAudit(false)" class="bg-slate-800 border border-slate-700 rounded px-2 py-0.5 text-slate-200 font-medium focus:outline-none">
             <option value="auto">Авто (Адаптивный IQR)</option>
             <option value="flat">Равнина / Город (±50 м)</option>
-            <option value="mountain">Горы / Предгорье Алматы (±350 м)</option>
+            <option value="mountain">Горы Алматы / Трасса (±350 м)</option>
           </select>
         </div>
 
-        <!-- Кнопки 1-клик инструментов ИИ -->
-        <div class="p-2.5 border-b border-slate-800 grid grid-cols-3 gap-1.5 bg-[#0f172a]/60">
-          <button onclick="triggerAiAuditChat()" class="flex flex-col items-start p-2 rounded-xl bg-[#111827] hover:bg-slate-800 border border-slate-700/80 hover:border-sky-500/50 transition text-left">
-            <div class="flex items-center gap-1.5 text-sky-400 text-xs font-bold mb-0.5">
-              <i class="fa-solid fa-shield-halved"></i>
-              <span id="btn-audit-title">ИИ-аудит</span>
-            </div>
-            <span id="btn-audit-sub" class="text-[10px] text-slate-400">Поиск ошибок</span>
+        <!-- QUICK ACTION BUTTONS -->
+        <div class="p-2.5 border-b border-slate-800 grid grid-cols-3 gap-1.5">
+          <button onclick="triggerQuickAction('audit')" class="p-2 rounded-lg bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-left transition">
+            <div id="ui-btn-audit" class="text-[11px] font-bold text-sky-400"><i class="fa-solid fa-magnifying-glass-chart mr-1"></i>ИИ-аудит</div>
+            <div id="ui-btn-audit-sub" class="text-[10px] text-slate-400">Поиск ошибок</div>
           </button>
-
-          <button onclick="triggerGeoCalcChat()" class="flex flex-col items-start p-2 rounded-xl bg-[#111827] hover:bg-slate-800 border border-slate-700/80 hover:border-emerald-500/50 transition text-left">
-            <div class="flex items-center gap-1.5 text-emerald-400 text-xs font-bold mb-0.5">
-              <i class="fa-solid fa-ruler-combined"></i>
-              <span id="btn-calc-title">Гео-расчёт</span>
-            </div>
-            <span id="btn-calc-sub" class="text-[10px] text-slate-400">Площадь и Z</span>
+          <button onclick="triggerQuickAction('calc')" class="p-2 rounded-lg bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-left transition">
+            <div id="ui-btn-calc" class="text-[11px] font-bold text-emerald-400"><i class="fa-solid fa-ruler-combined mr-1"></i>Гео-расчёт</div>
+            <div id="ui-btn-calc-sub" class="text-[10px] text-slate-400">Площадь и Z</div>
           </button>
-
-          <button onclick="triggerTechReportChat()" class="flex flex-col items-start p-2 rounded-xl bg-[#111827] hover:bg-slate-800 border border-slate-700/80 hover:border-amber-500/50 transition text-left">
-            <div class="flex items-center gap-1.5 text-amber-400 text-xs font-bold mb-0.5">
-              <i class="fa-solid fa-file-lines"></i>
-              <span id="btn-report-title">Тех. отчёт</span>
-            </div>
-            <span id="btn-report-sub" class="text-[10px] text-slate-400">Сводка слоя</span>
+          <button onclick="triggerQuickAction('report')" class="p-2 rounded-lg bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-left transition">
+            <div id="ui-btn-report" class="text-[11px] font-bold text-amber-400"><i class="fa-solid fa-file-lines mr-1"></i>Тех. отчёт</div>
+            <div id="ui-btn-report-sub" class="text-[10px] text-slate-400">Сводка слоя</div>
           </button>
         </div>
 
-        <!-- История сообщений чата -->
-        <div id="chat-messages" class="flex-1 overflow-y-auto p-3 space-y-3 text-xs leading-relaxed"></div>
+        <!-- CHAT MESSAGES -->
+        <div id="chat-messages" class="flex-1 overflow-y-auto p-3 space-y-2.5 text-xs"></div>
 
-        <!-- Динамические быстрые запросы (меняются при смене языка RU/KZ/EN) -->
-        <div id="quick-prompts-bar" class="px-3 py-2 border-t border-slate-800/80 bg-[#0b1120] flex gap-1.5 overflow-x-auto"></div>
+        <!-- SUGGESTED PROMPTS -->
+        <div id="quick-chips" class="px-3 py-1.5 border-t border-slate-800/80 flex gap-1.5 overflow-x-auto text-[11px]"></div>
 
-        <!-- Поле ввода сообщения -->
-        <form onsubmit="handleChatSubmit(event)" class="p-2.5 border-t border-slate-800 bg-[#111827] flex items-center gap-2">
-          <input type="text" id="chat-input" placeholder="Спросите на русском, қазақша или English..." class="flex-1 bg-[#0b1120] border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-sky-500" />
-          <button type="submit" class="w-9 h-9 rounded-xl bg-sky-500 hover:bg-sky-600 text-white flex items-center justify-center transition shrink-0 shadow shadow-sky-500/20">
-            <i class="fa-solid fa-paper-plane text-xs"></i>
+        <!-- CHAT INPUT -->
+        <form onsubmit="handleChatSubmit(event)" class="p-2.5 border-t border-slate-800 flex gap-1.5">
+          <input type="text" id="chat-input" placeholder="Спросите на русском, қазақша или English..." class="flex-1 bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-sky-500" />
+          <button type="submit" class="px-3.5 py-2 rounded-lg bg-sky-500 hover:bg-sky-400 text-white font-bold text-xs transition">
+            <i class="fa-solid fa-paper-plane"></i>
           </button>
         </form>
-      </aside>
+      </div>
     </div>
   </main>
 
-  <!-- ===================================================================== -->
-  <!-- РАЗДЕЛ «О ПЛАТФОРМЕ» (ЛЕНДИНГ ПРОЕКТА ДЛЯ ЗАЩИТЫ)                     -->
-  <!-- ===================================================================== -->
-  <section id="view-landing" class="hidden flex-1 max-w-6xl w-full mx-auto px-4 py-8 space-y-12">
-    <div class="bg-gradient-to-br from-[#111827] via-[#0f172a] to-[#0b1120] border border-slate-800 rounded-3xl p-6 sm:p-10 text-center space-y-5 shadow-2xl">
-      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-sky-500/10 border border-sky-500/30 text-sky-400 text-xs font-semibold">
-        <i class="fa-solid fa-graduation-cap"></i>
-        <span>МОК (КазГАСА) · Специальность «Геодезия и картография» · Группа ГИК 26-1</span>
-      </div>
-      <h1 class="text-3xl sm:text-5xl font-extrabold text-white tracking-tight leading-tight">
-        GeoVision <span class="text-transparent bg-clip-text bg-gradient-to-r from-sky-400 to-emerald-400">AI</span>
-      </h1>
-      <p class="text-slate-300 text-sm sm:text-lg max-w-3xl mx-auto leading-relaxed">
-        Интеллектуальный веб-просмотрщик геоданных <strong>GeoJSON</strong> и <strong>KML</strong> с поддержкой СК-42 / МСК Казахстана, трёхъязычным ИИ-геоаналитиком (Қазақша / Русский / English) и пространственными расчётами в браузере.
-      </p>
-      <div class="pt-2 flex flex-wrap justify-center gap-3">
-        <button onclick="switchView('workstation')" class="px-6 py-3 rounded-2xl bg-sky-500 hover:bg-sky-600 text-white font-bold text-sm shadow-lg shadow-sky-500/25 transition">
-          <i class="fa-solid fa-play mr-2"></i>Открыть рабочую станцию ГИС
-        </button>
-        <button onclick="switchView('workstation'); triggerAiAuditChat();" class="px-6 py-3 rounded-2xl bg-[#111827] hover:bg-slate-800 border border-slate-700 text-slate-200 font-semibold text-sm transition">
-          <i class="fa-solid fa-wand-magic-sparkles mr-2 text-emerald-400"></i>Запустить демо ИИ-аудита
-        </button>
-      </div>
-    </div>
-
-    <!-- 4 ключевые возможности -->
-    <div class="space-y-4">
-      <h2 class="text-xl sm:text-2xl font-bold text-white">Ядро платформы: 4 инженерные функции</h2>
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div class="bg-[#111827] border border-slate-800 rounded-2xl p-5 space-y-2">
-          <div class="w-10 h-10 rounded-xl bg-sky-500/15 text-sky-400 flex items-center justify-center text-lg"><i class="fa-solid fa-shield-halved"></i></div>
-          <h3 class="font-bold text-white text-base">1. Адаптивный ИИ-аудит</h3>
-          <p class="text-xs text-slate-400 leading-relaxed">Поиск дубликатов пикетов, аномальных скачков высот Z (с учётом равнинного или горного рельефа Алматы) и пропусков атрибутов.</p>
-        </div>
-        <div class="bg-[#111827] border border-slate-800 rounded-2xl p-5 space-y-2">
-          <div class="w-10 h-10 rounded-xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center text-lg"><i class="fa-solid fa-globe"></i></div>
-          <h3 class="font-bold text-white text-base">2. Поддержка МСК и СК-42</h3>
-          <p class="text-xs text-slate-400 leading-relaxed">Автоматический пересчёт прямоугольных координат зон Казахстана (Астана, Алматы) в WGS 84 и исправление перепутанных осей.</p>
-        </div>
-        <div class="bg-[#111827] border border-slate-800 rounded-2xl p-5 space-y-2">
-          <div class="w-10 h-10 rounded-xl bg-amber-500/15 text-amber-400 flex items-center justify-center text-lg"><i class="fa-solid fa-language"></i></div>
-          <h3 class="font-bold text-white text-base">3. 3-язычный ИИ-аналитик</h3>
-          <p class="text-xs text-slate-400 leading-relaxed">Понимает запросы и формирует инженерные отчёты на казахском, русском и английском языках как с Gemini API, так и автономно.</p>
-        </div>
-        <div class="bg-[#111827] border border-slate-800 rounded-2xl p-5 space-y-2">
-          <div class="w-10 h-10 rounded-xl bg-purple-500/15 text-purple-400 flex items-center justify-center text-lg"><i class="fa-solid fa-file-export"></i></div>
-          <h3 class="font-bold text-white text-base">4. Автоочистка и экспорт</h3>
-          <p class="text-xs text-slate-400 leading-relaxed">Исправление ошибок в 1 клик с поддержкой отмены действия (Undo) и выгрузкой чистого файла в форматах .geojson и .kml.</p>
-        </div>
-      </div>
-    </div>
-
-    <!-- Команда ГИК 26-1 -->
-    <div class="space-y-4 pb-6">
-      <h2 class="text-xl sm:text-2xl font-bold text-white">Команда проекта · Группа ГИК 26-1 (КазГАСА)</h2>
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div class="bg-[#111827] border border-slate-800 rounded-2xl p-5">
-          <div class="w-11 h-11 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-400 font-bold flex items-center justify-center mb-3">ЫМ</div>
-          <h3 class="font-bold text-white text-sm">Ыскакнаби Мухаммед Бейисулы</h3>
-          <p class="text-xs font-semibold text-amber-400 mt-0.5">Капитан и руководитель проекта</p>
-          <p class="text-xs text-slate-400 mt-2">Постановка задачи, интервью с геодезистами и координация этапов.</p>
-        </div>
-        <div class="bg-[#111827] border border-slate-800 rounded-2xl p-5">
-          <div class="w-11 h-11 rounded-full bg-sky-500/15 border border-sky-500/30 text-sky-400 font-bold flex items-center justify-center mb-3">ТМ</div>
-          <h3 class="font-bold text-white text-sm">Тлеулин Мадияр Кайратович</h3>
-          <p class="text-xs font-semibold text-sky-400 mt-0.5">ИИ-инженер и аналитик данных</p>
-          <p class="text-xs text-slate-400 mt-2">Интеграция Gemini API, системные промпты, алгоритмы ИИ-аудита и георасчётов.</p>
-        </div>
-        <div class="bg-[#111827] border border-slate-800 rounded-2xl p-5">
-          <div class="w-11 h-11 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 font-bold flex items-center justify-center mb-3">ПА</div>
-          <h3 class="font-bold text-white text-sm">Пестерев Андрей Вячеславович</h3>
-          <p class="text-xs font-semibold text-emerald-400 mt-0.5">Веб-разработчик прототипа</p>
-          <p class="text-xs text-slate-400 mt-2">Картографический движок Leaflet.js, парсеры GeoJSON/KML и экспорт файлов.</p>
-        </div>
-        <div class="bg-[#111827] border border-slate-800 rounded-2xl p-5">
-          <div class="w-11 h-11 rounded-full bg-purple-500/15 border border-purple-500/30 text-purple-400 font-bold flex items-center justify-center mb-3">ОА</div>
-          <h3 class="font-bold text-white text-sm">Олесова Арьяна Валентиновна</h3>
-          <p class="text-xs font-semibold text-purple-400 mt-0.5">UX/UI-дизайнер и спикер</p>
-          <p class="text-xs text-slate-400 mt-2">Проектирование интерфейса рабочей станции, документация и презентация.</p>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- МОДАЛЬНОЕ ОКНО НАСТРОЙКИ API-КЛЮЧА GEMINI (ПОДДЕРЖКА AQ.Ab... И AIza...) -->
-  <div id="api-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-[#111827] border border-slate-700 rounded-2xl max-w-md w-full p-5 space-y-4 shadow-2xl">
-      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+  <!-- GEMINI API MODAL -->
+  <div id="api-modal" class="hidden fixed inset-0 z-[2000] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-5 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
         <h3 class="font-bold text-white text-base flex items-center gap-2">
           <i class="fa-solid fa-key text-sky-400"></i>
           <span>Настройка Google Gemini API</span>
@@ -474,225 +343,137 @@
         <button onclick="closeApiModal()" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
       </div>
       <p class="text-xs text-slate-300 leading-relaxed">
-        Принимаются любые API-ключи Google AI Studio / Google Cloud (как нового формата <code>AQ.Ab...</code>, так и классического <code>AIza...</code>). Ключ сохраняется в память вашего браузера (<code>localStorage</code>). Если ключ не указан или недоступен, автоматически работает встроенный 3-язычный гео-движок.
+        Система поддерживает ключи Google AI Studio нового и старого образца (<strong>AQ.Ab...</strong> и <strong>AIza...</strong>) и автоматически выбирает доступную модель Gemini. Ключ сохраняется локально в вашем браузере (<code class="text-sky-300">localStorage</code>).
       </p>
       <div>
         <label class="block text-[11px] font-semibold text-slate-400 mb-1">API-ключ Google Gemini (AQ.Ab... или AIza...)</label>
-        <input type="password" id="gemini-key-input" placeholder="AQ.Ab... или AIzaSy..." class="w-full bg-[#0b1120] border border-slate-700 rounded-xl px-3 py-2 text-xs text-white font-mono focus:outline-none focus:border-sky-500" />
+        <input type="password" id="gemini-key-input" placeholder="Вставьте ключ AQ.Ab... или AIza..." class="w-full bg-[#0b1120] border border-slate-700 rounded-xl px-3 py-2 text-xs text-white font-mono focus:outline-none focus:border-sky-500" />
       </div>
       <div class="flex items-center justify-between gap-2 pt-2">
         <button onclick="clearGeminiKey()" class="px-3 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-400 border border-rose-500/30 text-xs font-semibold transition">
           Очистить ключ
         </button>
         <div class="flex gap-2">
-          <button onclick="closeApiModal()" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs text-slate-300 font-semibold transition">Отмена</button>
-          <button onclick="saveGeminiKey()" class="px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-600 text-xs text-white font-bold transition">Сохранить</button>
+          <button onclick="closeApiModal()" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs text-slate-300 font-semibold">Отмена</button>
+          <button onclick="saveGeminiKey()" class="px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-xs text-white font-bold transition">Сохранить ключ</button>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- Leaflet JS & MarkerCluster JS -->
+  <!-- SCRIPTS -->
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
-  <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js" crossorigin=""></script>
-
+  <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
   <script>
     // =========================================================================
-    // 1. СЛОВАРЬ ТРЁХЪЯЗЫЧНОГО ИНТЕРФЕЙСА И ИИ-ОТВЕТОВ (RU / KZ / EN)
+    // 1. МУЛЬТИЯЗЫЧНЫЙ СЛОВАРЬ (RU / KZ / EN)
     // =========================================================================
+    let currentLang = 'ru';
+
     const I18N = {
       ru: {
-        panelTitle: 'ИИ-Геоаналитик',
+        aiTitle: 'ИИ-Геоаналитик',
         reliefLabel: 'Режим рельефа Z:',
-        auditTitle: 'ИИ-аудит',
-        auditSub: 'Поиск ошибок',
-        calcTitle: 'Гео-расчёт',
-        calcSub: 'Площадь и Z',
-        reportTitle: 'Тех. отчёт',
-        reportSub: 'Сводка слоя',
+        btnAudit: 'ИИ-аудит', btnAuditSub: 'Поиск ошибок',
+        btnCalc: 'Гео-расчёт', btnCalcSub: 'Площадь и Z',
+        btnReport: 'Тех. отчёт', btnReportSub: 'Сводка слоя',
         placeholder: 'Спросите на русском, қазақша или English...',
-        welcome: '👋 <strong>Готов к инженерному анализу!</strong><br>Загрузите файл <code>.geojson</code> / <code>.kml</code> или нажмите <strong>«ИИ-аудит»</strong> для проверки участка. Я понимаю русский, қазақша и English.',
-        quickPrompts: ['Найди аномалии', 'Покажи точки выше 350 м', 'Какая площадь и периметр?'],
-        auditUserCmd: 'Найди аномалии',
-        auditClean: '✅ <strong>Результаты ИИ-аудита:</strong><br>Ошибок съёмки, дубликатов пикетов и выбросов высот Z не обнаружено. Индекс качества слоя: <strong>100%</strong>.',
-        auditFoundTitle: 'Результаты ИИ-аудита геоданных:',
-        auditFoundCount: (n) => `Найдено проблем: <strong class="text-rose-400">${n}</strong> (подсвечены красным на карте).`,
-        fixBtnText: 'Исправить аномалии автоматически',
-        fixSuccess: (dup, z, fld) => [
-          '✅ <strong>Автоисправление выполнено успешно!</strong>',
-          dup ? `• Удалено дубликатов пикетов: <strong>${dup}</strong>` : '',
-          z ? `• Нормализовано высот Z по медиане: <strong>${z}</strong>` : '',
-          fld ? `• Заполнено пропущенных атрибутов: <strong>${fld}</strong>` : '',
-          'Индекс качества данных повышен до <strong>100%</strong>.'
-        ].filter(Boolean).join('<br>'),
-        calcUserCmd: 'Выполни пространственный гео-расчёт слоя',
-        calcResult: (m) => `
-          <div class="space-y-1.5">
-            <p class="font-bold text-sky-400"><i class="fa-solid fa-compass-drafting mr-1"></i> Пространственный расчёт (WGS 84):</p>
-            <p>• Количество объектов: <strong>${m.count}</strong></p>
-            <p>• Площадь охвата: <strong>${m.areaHa.toFixed(3)} га</strong> (${Math.round(m.areaSqM).toLocaleString('ru-RU')} м²)</p>
-            <p>• Периметр / длина линий: <strong>${(m.perimeterM || m.lineLengthM).toFixed(1)} м</strong></p>
-            <p>• Максимальный базис: <strong>${m.maxBasisM.toFixed(2)} м</strong></p>
-            <p>• Высоты Z: мин <strong>${m.minZ.toFixed(2)} м</strong>, ср <strong>${m.avgZ.toFixed(2)} м</strong>, макс <strong>${m.maxZ.toFixed(2)} м</strong></p>
-          </div>`,
-        reportUserCmd: 'Сформируй технический отчёт по участку',
-        reportResult: (name, m, q, anomCount) => `
-          <div class="space-y-1.5">
-            <p class="font-bold text-amber-400"><i class="fa-solid fa-clipboard-check mr-1"></i> Технический отчёт по набору «${escapeHtml(name)}»:</p>
-            <p>• <strong>Состав объектов:</strong> ${m.count} шт. (система координат WGS 84 / EPSG:4326).</p>
-            <p>• <strong>Геометрия участка:</strong> площадь ${m.areaHa.toFixed(3)} га (${Math.round(m.areaSqM)} м²), периметр ${(m.perimeterM || m.lineLengthM).toFixed(1)} м.</p>
-            <p>• <strong>Высотный профиль:</strong> средняя отметка ${m.avgZ.toFixed(2)} м (диапазон ${m.minZ.toFixed(1)} – ${m.maxZ.toFixed(1)} м).</p>
-            <p>• <strong>Заключение ИИ-аудита:</strong> индекс качества <strong>${q}%</strong> (${anomCount === 0 ? 'данные валидны и готовы к сдаче' : `требуется устранить ${anomCount} замечаний`}).</p>
-          </div>`,
-        filterFound: (isAbove, th, count, list) => `🔍 Найдено объектов с отметкой Z ${isAbove ? 'выше' : 'ниже'} <strong>${th} м</strong>: <strong>${count}</strong>.<br>${count ? `Список: ${list}. Маркеры отфильтрованы на карте.` : 'Подходящих пикетов не найдено.'}`,
-        filterReset: '🗺 Фильтр сброшен: на карте снова отображаются все объекты слоя.',
-        fallbackSummary: (m) => `📊 <strong>Справка по активному слою:</strong><br>Всего объектов: <strong>${m.count}</strong>. Высоты Z: от <strong>${m.minZ.toFixed(1)} м</strong> до <strong>${m.maxZ.toFixed(1)} м</strong> (средняя ${m.avgZ.toFixed(1)} м).<br>Попробуйте команды: <em>«Найди аномалии»</em>, <em>«Покажи точки выше 350 м»</em> или <em>«Какая площадь?»</em>.`
+        welcome: '👋 <b>Готов к инженерному анализу!</b><br>Загрузите файл <code>.geojson</code> / <code>.kml</code> или нажмите «ИИ-аудит» для проверки участка. Я отвечаю на <b>русском</b>, <b>қазақша</b> и <b>English</b>.',
+        chips: ['Найди аномалии', 'Покажи точки выше 350 м', 'Какая площадь и периметр?'],
+        noErrors: '✅ <b>ИИ-аудит завершён:</b> дефектов не обнаружено. Индекс качества данных — <b>100%</b>.',
+        foundErrors: (n) => `⚠️ <b>ИИ-аудит выявил ${n} дефект(а):</b>`,
+        fixedMsg: (n) => `✨ <b>Автоочистка выполнена:</b> исправлено дефектов — <b>${n}</b>. Индекс качества слоя: <b>100%</b> (доступна отмена <b>Undo</b>).`,
+        calcHeader: '📐 <b>Геодезический расчёт по слою:</b>',
+        reportHeader: '📋 <b>Техническое резюме инженера-геодезиста:</b>'
       },
       kz: {
-        panelTitle: 'ЖИ-Геоаналитик',
-        reliefLabel: 'Бедер режимі Z:',
-        auditTitle: 'ЖИ-аудит',
-        auditSub: 'Қателерді табу',
-        calcTitle: 'Гео-есеп',
-        calcSub: 'Аудан және Z',
-        reportTitle: 'Тех. есеп',
-        reportSub: 'Қабат түйіндемесі',
+        aiTitle: 'ЖИ-Геоаналитик',
+        reliefLabel: 'Z бедер режимі:',
+        btnAudit: 'ЖИ-аудит', btnAuditSub: 'Қателерді табу',
+        btnCalc: 'Гео-есептеу', btnCalcSub: 'Аудан және Z',
+        btnReport: 'Тех. есеп', btnReportSub: 'Қабат түйіндемесі',
         placeholder: 'Қазақша, на русском немесе English сұраңыз...',
-        welcome: '👋 <strong>Инженерлік талдауға дайынмын!</strong><br><code>.geojson</code> / <code>.kml</code> файлын жүктеңіз немесе учаскені тексеру үшін <strong>«ЖИ-аудит»</strong> батырмасын басыңыз.',
-        quickPrompts: ['Аномалияларды тап', '350 м-ден жоғары нүктелерді көрсет', 'Ауданы мен периметрі қандай?'],
-        auditUserCmd: 'Аномалияларды тап',
-        auditClean: '✅ <strong>ЖИ-аудит нәтижелері:</strong><br>Түсірілім қателері, пикеттердің қайталануы және Z биіктігінің ауытқулары табылмады. Сапа индексі: <strong>100%</strong>.',
-        auditFoundTitle: 'Геодеректердің ЖИ-аудит нәтижелері:',
-        auditFoundCount: (n) => `Табылған ақаулар саны: <strong class="text-rose-400">${n}</strong> (картада қызыл түспен белгіленген).`,
-        fixBtnText: 'Аномалияларды автоматты түрде түзету',
-        fixSuccess: (dup, z, fld) => [
-          '✅ <strong>Автоматты түзету сәтті орындалды!</strong>',
-          dup ? `• Қайталанған пикеттер жойылды: <strong>${dup}</strong>` : '',
-          z ? `• Z биіктіктері медиана бойынша түзетілді: <strong>${z}</strong>` : '',
-          fld ? `• Бос атрибуттар толтырылды: <strong>${fld}</strong>` : '',
-          'Деректер сапасының индексі <strong>100%</strong>-ға дейін көтерілді.'
-        ].filter(Boolean).join('<br>'),
-        calcUserCmd: 'Қабаттың кеңістіктік гео-есебін орында',
-        calcResult: (m) => `
-          <div class="space-y-1.5">
-            <p class="font-bold text-sky-400"><i class="fa-solid fa-compass-drafting mr-1"></i> Кеңістіктік есептеу (WGS 84):</p>
-            <p>• Нысандар саны: <strong>${m.count}</strong></p>
-            <p>• Қамту ауданы: <strong>${m.areaHa.toFixed(3)} га</strong> (${Math.round(m.areaSqM).toLocaleString('ru-RU')} м²)</p>
-            <p>• Периметрі / желі ұзындығы: <strong>${(m.perimeterM || m.lineLengthM).toFixed(1)} м</strong></p>
-            <p>• Максималды базис: <strong>${m.maxBasisM.toFixed(2)} м</strong></p>
-            <p>• Z биіктіктері: мин <strong>${m.minZ.toFixed(2)} м</strong>, орт <strong>${m.avgZ.toFixed(2)} м</strong>, макс <strong>${m.maxZ.toFixed(2)} м</strong></p>
-          </div>`,
-        reportUserCmd: 'Учаске бойынша техникалық есеп құрастыр',
-        reportResult: (name, m, q, anomCount) => `
-          <div class="space-y-1.5">
-            <p class="font-bold text-amber-400"><i class="fa-solid fa-clipboard-check mr-1"></i> «${escapeHtml(name)}» жинағы бойынша техникалық есеп:</p>
-            <p>• <strong>Нысандар құрамы:</strong> ${m.count} дана (координаталар жүйесі WGS 84 / EPSG:4326).</p>
-            <p>• <strong>Учаске геометриясы:</strong> ауданы ${m.areaHa.toFixed(3)} га (${Math.round(m.areaSqM)} м²), периметрі ${(m.perimeterM || m.lineLengthM).toFixed(1)} м.</p>
-            <p>• <strong>Биіктік профилі:</strong> орташа белгі ${m.avgZ.toFixed(2)} м (ауқымы ${m.minZ.toFixed(1)} – ${m.maxZ.toFixed(1)} м).</p>
-            <p>• <strong>ЖИ-аудит қорытындысы:</strong> сапа индексі <strong>${q}%</strong> (${anomCount === 0 ? 'деректер жарамды және тапсыруға дайын' : `${anomCount} ескертуді түзету қажет`}).</p>
-          </div>`,
-        filterFound: (isAbove, th, count, list) => `🔍 Z белгісі <strong>${th} м</strong>-ден ${isAbove ? 'жоғары' : 'төмен'} нысандар саны: <strong>${count}</strong>.<br>${count ? `Тізім: ${list}. Маркерлер картада сүзілді.` : 'Сәйкес пикеттер табылмады.'}`,
-        filterReset: '🗺 Сүзгі қалпына келтірілді: картада барлық нысандар қайта көрсетілуде.',
-        fallbackSummary: (m) => `📊 <strong>Белсенді қабат бойынша анықтама:</strong><br>Барлық нысандар: <strong>${m.count}</strong>. Z биіктіктері: <strong>${m.minZ.toFixed(1)} м</strong>-ден <strong>${m.maxZ.toFixed(1)} м</strong>-ге дейін (орташа ${m.avgZ.toFixed(1)} м).<br>Пәрмендерді қолданып көріңіз: <em>«Аномалияларды тап»</em>, <em>«350 м-ден жоғары нүктелерді көрсет»</em> немесе <em>«Ауданы қандай?»</em>.`
+        welcome: '👋 <b>Инженерлік талдауға дайынмын!</b><br><code>.geojson</code> / <code>.kml</code> файлын жүктеңіз немесе учаскені тексеру үшін «ЖИ-аудит» батырмасын басыңыз. Мен <b>қазақ</b>, <b>орыс</b> және <b>ағылшын</b> тілдерінде жауап беремін.',
+        chips: ['Аномалияларды тап', '350 м-ден жоғары нүктелерді көрсет', 'Ауданы мен периметрі қандай?'],
+        noErrors: '✅ <b>ЖИ-аудит аяқталды:</b> ақаулар табылмады. Деректер сапасы — <b>100%</b>.',
+        foundErrors: (n) => `⚠️ <b>ЖИ-аудит ${n} ақауды анықтады:</b>`,
+        fixedMsg: (n) => `✨ <b>Автотазалау орындалды:</b> түзетілген ақаулар — <b>${n}</b>. Қабат сапасы: <b>100%</b> (<b>Undo</b> арқылы қайтаруға болады).`,
+        calcHeader: '📐 <b>Қабат бойынша геодезиялық есептеу:</b>',
+        reportHeader: '📋 <b>Инженер-геодезистің техникалық түйіндемесі:</b>'
       },
       en: {
-        panelTitle: 'AI Geo-Analyst',
+        aiTitle: 'AI Geo-Analyst',
         reliefLabel: 'Z Relief Mode:',
-        auditTitle: 'AI Audit',
-        auditSub: 'Find errors',
-        calcTitle: 'Geo-Calc',
-        calcSub: 'Area & Z stats',
-        reportTitle: 'Tech Report',
-        reportSub: 'Layer summary',
-        placeholder: 'Ask in English, қазақша, or русский...',
-        welcome: '👋 <strong>Ready for spatial engineering analysis!</strong><br>Upload a <code>.geojson</code> / <code>.kml</code> file or click <strong>"AI Audit"</strong> to inspect the active layer. I support English, Kazakh, and Russian.',
-        quickPrompts: ['Find anomalies', 'Show points above 350 m', 'Calculate area and perimeter'],
-        auditUserCmd: 'Find anomalies',
-        auditClean: '✅ <strong>AI Audit Results:</strong><br>No survey errors, duplicate pickets, or Z elevation outliers detected. Layer quality index: <strong>100%</strong>.',
-        auditFoundTitle: 'Geospatial AI Audit Results:',
-        auditFoundCount: (n) => `Issues detected: <strong class="text-rose-400">${n}</strong> (highlighted in red on the map).`,
-        fixBtnText: 'Auto-fix all anomalies',
-        fixSuccess: (dup, z, fld) => [
-          '✅ <strong>Auto-fix completed successfully!</strong>',
-          dup ? `• Duplicate pickets removed: <strong>${dup}</strong>` : '',
-          z ? `• Z elevations normalized to median: <strong>${z}</strong>` : '',
-          fld ? `• Missing attributes filled: <strong>${fld}</strong>` : '',
-          'Data quality index restored to <strong>100%</strong>.'
-        ].filter(Boolean).join('<br>'),
-        calcUserCmd: 'Run spatial geo-calculation for active layer',
-        calcResult: (m) => `
-          <div class="space-y-1.5">
-            <p class="font-bold text-sky-400"><i class="fa-solid fa-compass-drafting mr-1"></i> Spatial Calculation (WGS 84):</p>
-            <p>• Total features: <strong>${m.count}</strong></p>
-            <p>• Coverage area: <strong>${m.areaHa.toFixed(3)} ha</strong> (${Math.round(m.areaSqM).toLocaleString('en-US')} m²)</p>
-            <p>• Perimeter / line length: <strong>${(m.perimeterM || m.lineLengthM).toFixed(1)} m</strong></p>
-            <p>• Maximum baseline: <strong>${m.maxBasisM.toFixed(2)} m</strong></p>
-            <p>• Z elevations: min <strong>${m.minZ.toFixed(2)} m</strong>, avg <strong>${m.avgZ.toFixed(2)} m</strong>, max <strong>${m.maxZ.toFixed(2)} m</strong></p>
-          </div>`,
-        reportUserCmd: 'Generate technical engineering report',
-        reportResult: (name, m, q, anomCount) => `
-          <div class="space-y-1.5">
-            <p class="font-bold text-amber-400"><i class="fa-solid fa-clipboard-check mr-1"></i> Technical Report for «${escapeHtml(name)}»:</p>
-            <p>• <strong>Feature count:</strong> ${m.count} items (CRS: WGS 84 / EPSG:4326).</p>
-            <p>• <strong>Geometry metrics:</strong> area ${m.areaHa.toFixed(3)} ha (${Math.round(m.areaSqM)} m²), perimeter ${(m.perimeterM || m.lineLengthM).toFixed(1)} m.</p>
-            <p>• <strong>Elevation profile:</strong> mean Z ${m.avgZ.toFixed(2)} m (range ${m.minZ.toFixed(1)} – ${m.maxZ.toFixed(1)} m).</p>
-            <p>• <strong>AI Audit conclusion:</strong> quality index <strong>${q}%</strong> (${anomCount === 0 ? 'data is valid and ready for delivery' : `${anomCount} issues require attention`}).</p>
-          </div>`,
-        filterFound: (isAbove, th, count, list) => `🔍 Found features with Z elevation ${isAbove ? 'above' : 'below'} <strong>${th} m</strong>: <strong>${count}</strong>.<br>${count ? `List: ${list}. Markers filtered on map.` : 'No matching pickets found.'}`,
-        filterReset: '🗺 Filter cleared: all layer features are now visible on the map.',
-        fallbackSummary: (m) => `📊 <strong>Active Layer Summary:</strong><br>Total features: <strong>${m.count}</strong>. Z elevations: from <strong>${m.minZ.toFixed(1)} m</strong> to <strong>${m.maxZ.toFixed(1)} m</strong> (mean ${m.avgZ.toFixed(1)} m).<br>Try commands: <em>"Find anomalies"</em>, <em>"Show points above 350 m"</em>, or <em>"Calculate area"</em>.`
+        btnAudit: 'AI Audit', btnAuditSub: 'Find errors',
+        btnCalc: 'Geo-Calc', btnCalcSub: 'Area & Z stats',
+        btnReport: 'Tech Report', btnReportSub: 'Layer summary',
+        placeholder: 'Ask in English, на русском, or қазақша...',
+        welcome: '👋 <b>Ready for geodetic analysis!</b><br>Upload a <code>.geojson</code> / <code>.kml</code> file or click «AI Audit» to inspect the survey. I respond in <b>English</b>, <b>Russian</b>, and <b>Kazakh</b>.',
+        chips: ['Find anomalies', 'Show points above 350 m', 'What is the area and perimeter?'],
+        noErrors: '✅ <b>AI Audit complete:</b> no defects detected. Data quality index — <b>100%</b>.',
+        foundErrors: (n) => `⚠️ <b>AI Audit detected ${n} defect(s):</b>`,
+        fixedMsg: (n) => `✨ <b>Auto-clean complete:</b> fixed <b>${n}</b> defect(s). Layer quality index: <b>100%</b> (use <b>Undo</b> to revert).`,
+        calcHeader: '📐 <b>Geodetic Layer Calculation:</b>',
+        reportHeader: '📋 <b>Geodetic Engineer Technical Summary:</b>'
       }
     };
 
+    function detectLanguage(text) {
+      if (/[әіңғүұқөһӘІҢҒҮҰҚӨҺ]/.test(text) || /\b(тап|көрсет|ауданы|қандай|нүкте|биіктік|қате|есепте|сәлем)\b/i.test(text)) return 'kz';
+      if (/[a-zA-Z]{3,}/.test(text) && !/[а-яА-ЯёЁ]/.test(text)) return 'en';
+      if (/[а-яА-ЯёЁ]/.test(text)) return 'ru';
+      return currentLang;
+    }
+
+    function setLanguage(lang, silent = false) {
+      currentLang = lang;
+      ['ru', 'kz', 'en'].forEach(l => {
+        const btn = document.getElementById(`lang-${l}`);
+        btn.className = l === lang
+          ? 'px-2 py-0.5 rounded bg-sky-500 text-white transition'
+          : 'px-2 py-0.5 rounded text-slate-400 hover:text-white transition';
+      });
+      const t = I18N[lang];
+      document.getElementById('ui-ai-title').innerHTML = `${t.aiTitle} <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>`;
+      document.getElementById('ui-relief-label').innerHTML = `<i class="fa-solid fa-mountain mr-1 text-sky-400"></i>${t.reliefLabel}`;
+      document.getElementById('ui-btn-audit').innerHTML = `<i class="fa-solid fa-magnifying-glass-chart mr-1"></i>${t.btnAudit}`;
+      document.getElementById('ui-btn-audit-sub').textContent = t.btnAuditSub;
+      document.getElementById('ui-btn-calc').innerHTML = `<i class="fa-solid fa-ruler-combined mr-1"></i>${t.btnCalc}`;
+      document.getElementById('ui-btn-calc-sub').textContent = t.btnCalcSub;
+      document.getElementById('ui-btn-report').innerHTML = `<i class="fa-solid fa-file-lines mr-1"></i>${t.btnReport}`;
+      document.getElementById('ui-btn-report-sub').textContent = t.btnReportSub;
+      document.getElementById('chat-input').placeholder = t.placeholder;
+
+      const chipsEl = document.getElementById('quick-chips');
+      chipsEl.innerHTML = t.chips.map(c =>
+        `<button onclick="sendSuggestedPrompt('${c}')" class="whitespace-nowrap px-2.5 py-1 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition">${c}</button>`
+      ).join('');
+
+      if (!silent) {
+        appendChatMessage('ai', t.welcome);
+      }
+    }
+
     // =========================================================================
-    // 2. ВСТРОЕННЫЕ ЭТАЛОННЫЕ ДАТАСЕТЫ (АСТАНА, АЛМАТЫ, ЛЭП)
+    // 2. ЭТАЛОННЫЕ ДАТАСЕТЫ (АСТАНА, АЛМАТЫ, ЛЭП)
     // =========================================================================
     const PRESET_DATASETS = {
       astana: {
         type: 'FeatureCollection',
-        name: 'Кадастровая съёмка: Участок №14 (Астана)',
         features: [
+          { type: 'Feature', properties: { id: 'MZ-01', name: 'Межевой знак №1 (СЗ угол)', cadastre_num: '21:320:148:0414', elevation_z: 348.2 }, geometry: { type: 'Point', coordinates: [71.42820, 51.13250, 348.2] } },
+          { type: 'Feature', properties: { id: 'MZ-02', name: 'Межевой знак №2 (СВ угол)', cadastre_num: '21:320:148:0414', elevation_z: 348.9 }, geometry: { type: 'Point', coordinates: [71.43380, 51.13170, 348.9] } },
+          { type: 'Feature', properties: { id: 'MZ-02-DUP', name: 'Межевой знак №2 (Дубликат)', cadastre_num: '21:320:148:0414', elevation_z: 348.9 }, geometry: { type: 'Point', coordinates: [71.43380, 51.13170, 348.9] } },
+          { type: 'Feature', properties: { id: 'MZ-03', name: 'Межевой знак №3 (ЮВ угол)', cadastre_num: '21:320:148:0414', elevation_z: 1450.0 }, geometry: { type: 'Point', coordinates: [71.43450, 51.12750, 1450.0] } },
+          { type: 'Feature', properties: { id: 'MZ-04', name: 'Межевой знак №4 (ЮЗ угол)', cadastre_num: '', elevation_z: 347.5 }, geometry: { type: 'Point', coordinates: [71.42760, 51.12810, 347.5] } },
+          { type: 'Feature', properties: { id: 'RP-105', name: 'Репер полигонометрии РП-105', cadastre_num: '21:320:148:0414', elevation_z: 349.4 }, geometry: { type: 'Point', coordinates: [71.43110, 51.13010, 349.4] } },
           {
             type: 'Feature',
-            properties: { id: 'MZ-01', name: 'Межевой знак №1 (СЗ угол)', type: 'Межевой знак', cadastre_num: '21:320:148:0414', elevation_z: 348.2 },
-            geometry: { type: 'Point', coordinates: [71.4282, 51.1325, 348.2] }
-          },
-          {
-            type: 'Feature',
-            properties: { id: 'MZ-02', name: 'Межевой знак №2 (СВ угол)', type: 'Межевой знак', cadastre_num: '21:320:148:0414', elevation_z: 348.9 },
-            geometry: { type: 'Point', coordinates: [71.4338, 51.1317, 348.9] }
-          },
-          {
-            type: 'Feature',
-            properties: { id: 'MZ-02-DUP', name: 'Межевой знак №2 (Дубликат)', type: 'Межевой знак', cadastre_num: '21:320:148:0414', elevation_z: 348.9 },
-            geometry: { type: 'Point', coordinates: [71.4338, 51.1317, 348.9] }
-          },
-          {
-            type: 'Feature',
-            properties: { id: 'MZ-03', name: 'Межевой знак №3 (ЮВ угол)', type: 'Межевой знак', cadastre_num: '21:320:148:0414', elevation_z: 1450.0 },
-            geometry: { type: 'Point', coordinates: [71.4345, 51.1275, 1450.0] }
-          },
-          {
-            type: 'Feature',
-            properties: { id: 'MZ-04', name: 'Межевой знак №4 (ЮЗ угол)', type: 'Межевой знак', cadastre_num: '', elevation_z: 347.5 },
-            geometry: { type: 'Point', coordinates: [71.4276, 51.1281, 347.5] }
-          },
-          {
-            type: 'Feature',
-            properties: { id: 'RP-105', name: 'Съёмочный репер RP-105', type: 'Съёмочный репер', cadastre_num: '21:320:148:0414', elevation_z: 351.4 },
-            geometry: { type: 'Point', coordinates: [71.4310, 51.1301, 351.4] }
-          },
-          {
-            type: 'Feature',
-            properties: { id: 'POLY-14', name: 'Граница кадастрового участка №14', type: 'Кадастровый контур', cadastre_num: '21:320:148:0414', elevation_z: 348.5 },
+            properties: { id: 'CAD-14', name: 'Граница кадастрового участка №14 (Астана)', cadastre_num: '21:320:148:0414', elevation_z: 348.5 },
             geometry: {
               type: 'Polygon',
               coordinates: [[
-                [71.4282, 51.1325],
-                [71.4338, 51.1317],
-                [71.4345, 51.1275],
-                [71.4276, 51.1281],
-                [71.4282, 51.1325]
+                [71.42820, 51.13250], [71.43380, 51.13170], [71.43450, 51.12750], [71.42760, 51.12810], [71.42820, 51.13250]
               ]]
             }
           }
@@ -700,1424 +481,900 @@
       },
       almaty: {
         type: 'FeatureCollection',
-        name: 'Пункты ГГС и нивелирная сеть (Алматы)',
         features: [
-          {
-            type: 'Feature',
-            properties: { id: 'GGS-01', name: 'Пункт триангуляции «КазГАСА»', type: 'ГГС 2 класса', cadastre_num: 'ГГС-2-081', elevation_z: 862.45 },
-            geometry: { type: 'Point', coordinates: [76.8939, 43.2119, 862.45] }
-          },
-          {
-            type: 'Feature',
-            properties: { id: 'GGS-02', name: 'Пункт полигонометрии «Орбита»', type: 'Полигонометрия 1 разряда', cadastre_num: 'ПП-1-082', elevation_z: 874.10 },
-            geometry: { type: 'Point', coordinates: [76.8995, 43.2082, 874.10] }
-          },
-          {
-            type: 'Feature',
-            properties: { id: 'RP-03', name: 'Грунтовый репер II класса', type: 'Нивелирование II класса', cadastre_num: 'РП-II-304', elevation_z: 848.90 },
-            geometry: { type: 'Point', coordinates: [76.8895, 43.2165, 848.90] }
-          },
-          {
-            type: 'Feature',
-            properties: { id: 'SGS-04', name: 'Пункт спутниковой сети СГС-1', type: 'СГС-1', cadastre_num: 'СГС-1-019', elevation_z: 855.30 },
-            geometry: { type: 'Point', coordinates: [76.9042, 43.2048, 855.30] }
-          }
+          { type: 'Feature', properties: { id: 'GGS-01', name: 'Пункт ГГС Кок-Тобе', cadastre_num: '20:315:014:001', elevation_z: 1072.4 }, geometry: { type: 'Point', coordinates: [76.97560, 43.23410, 1072.4] } },
+          { type: 'Feature', properties: { id: 'GGS-02', name: 'Нивелирный пункт КазГАСА', cadastre_num: '20:315:014:002', elevation_z: 846.8 }, geometry: { type: 'Point', coordinates: [76.91250, 43.21890, 846.8] } },
+          { type: 'Feature', properties: { id: 'GGS-03', name: 'Базисный пункт Медеу', cadastre_num: '20:315:014:003', elevation_z: 1691.2 }, geometry: { type: 'Point', coordinates: [77.05880, 43.15740, 1691.2] } },
+          { type: 'Feature', properties: { id: 'GGS-04', name: 'Опорный знак Бостандык', cadastre_num: '20:315:014:004', elevation_z: 882.1 }, geometry: { type: 'Point', coordinates: [76.92840, 43.22450, 882.1] } }
         ]
       },
       lep: {
         type: 'FeatureCollection',
-        name: 'Инженерные сети и трасса ЛЭП (Предгорье Алматы)',
         features: [
+          { type: 'Feature', properties: { id: 'OP-01', name: 'Опора ЛЭП-110 кВ №1 (СК-42 тест)', cadastre_num: '21:320:099:011', elevation_z: 351.2 }, geometry: { type: 'Point', coordinates: [13389950, 5667200, 351.2] } },
+          { type: 'Feature', properties: { id: 'OP-02', name: 'Опора ЛЭП-110 кВ №2 (СК-42 тест)', cadastre_num: '21:320:099:012', elevation_z: 352.6 }, geometry: { type: 'Point', coordinates: [13390420, 5667450, 352.6] } },
+          { type: 'Feature', properties: { id: 'OP-03', name: 'Опора ЛЭП-110 кВ №3 (СК-42 тест)', cadastre_num: '21:320:099:013', elevation_z: 353.1 }, geometry: { type: 'Point', coordinates: [13390910, 5667680, 353.1] } },
           {
             type: 'Feature',
-            properties: { id: 'OP-01', name: 'Опора анкерная №1 (Нижняя)', type: 'Опора ЛЭП', cadastre_num: 'ВЛ-110-01', elevation_z: 920.0 },
-            geometry: { type: 'Point', coordinates: [76.9120, 43.1950, 920.0] }
-          },
-          {
-            type: 'Feature',
-            properties: { id: 'OP-02', name: 'Опора промежуточная №2', type: 'Опора ЛЭП', cadastre_num: 'ВЛ-110-02', elevation_z: 985.5 },
-            geometry: { type: 'Point', coordinates: [76.9185, 43.1912, 985.5] }
-          },
-          {
-            type: 'Feature',
-            properties: { id: 'OP-03', name: 'Опора промежуточная №3', type: 'Опора ЛЭП', cadastre_num: 'ВЛ-110-03', elevation_z: 1060.0 },
-            geometry: { type: 'Point', coordinates: [76.9240, 43.1875, 1060.0] }
-          },
-          {
-            type: 'Feature',
-            properties: { id: 'OP-04', name: 'Опора концевая №4 (Горная)', type: 'Опора ЛЭП', cadastre_num: 'ВЛ-110-04', elevation_z: 1145.0 },
-            geometry: { type: 'Point', coordinates: [76.9305, 43.1835, 1145.0] }
-          },
-          {
-            type: 'Feature',
-            properties: { id: 'LINE-VL', name: 'Ось трассы ЛЭП 110 кВ', type: 'Линейный объект', cadastre_num: 'ВЛ-110-ТРАССА', elevation_z: 1030.0 },
-            geometry: {
-              type: 'LineString',
-              coordinates: [
-                [76.9120, 43.1950, 920.0],
-                [76.9185, 43.1912, 985.5],
-                [76.9240, 43.1875, 1060.0],
-                [76.9305, 43.1835, 1145.0]
-              ]
-            }
+            properties: { id: 'TR-110', name: 'Ось трассы ЛЭП-110 кВ', cadastre_num: '21:320:099:010', elevation_z: 352.3 },
+            geometry: { type: 'LineString', coordinates: [[13389950, 5667200], [13390420, 5667450], [13390910, 5667680]] }
           }
         ]
       }
     };
 
     // =========================================================================
-    // 3. ГЛОБАЛЬНОЕ СОСТОЯНИЕ ПРИЛОЖЕНИЯ
+    // 3. ГЛОБАЛЬНОЕ СОСТОЯНИЕ И КАРТА LEAFLET
     // =========================================================================
-    let map = null;
-    let baseLayers = {};
-    let featureLayerGroup = null;
-    let clusterGroup = null;
-    let clusteringMode = 'auto';
+    let rawDataset = null;
+    let currentGeoJSON = null;
+    let undoStack = [];
+    let currentAnomalies = [];
+    let highlightedIndices = new Set();
+    let useClustering = true;
 
-    let rawUploadedData = null;
-    let currentGeoJson = null;
-    let historyStack = [];
-    let auditResults = [];
-    let activeFilterFn = null;
-    let currentBottomTab = 'all';
-    let isCompactMode = false;
-    let isTableCollapsed = false;
-    let currentLang = 'ru'; // 'ru' | 'kz' | 'en'
-
-    const GEMINI_STORAGE_KEY = 'geovision_gemini_api_key';
-
-    // =========================================================================
-    // 4. ИНИЦИАЛИЗАЦИЯ КАРТЫ И ИНТЕРФЕЙСА
-    // =========================================================================
-    window.onload = function () {
-      initMap();
-      initDragAndDrop();
-      syncApiKeyUi();
-      setAiLanguage('ru', false);
-      loadPresetDataset('astana');
+    const map = L.map('map', { zoomControl: true }).setView([51.1301, 71.4311], 15);
+    const basemaps = {
+      osm: L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 20, attribution: '© OpenStreetMap' }),
+      sat: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: '© Esri Imagery' }),
+      topo: L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', { maxZoom: 17, attribution: '© OpenTopoMap' })
     };
+    basemaps.osm.addTo(map);
 
-    function initMap() {
-      map = L.map('map', {
-        center: [51.1301, 71.4310],
-        zoom: 15,
-        zoomControl: true
-      });
+    let geoLayerGroup = L.featureGroup().addTo(map);
+    let clusterGroup = L.markerClusterGroup({ maxClusterRadius: 45 });
 
-      baseLayers = {
-        osm: L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-          maxZoom: 20,
-          attribution: '© OpenStreetMap'
-        }),
-        sat: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
-          maxZoom: 19,
-          attribution: '© Esri World Imagery'
-        }),
-        topo: L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {
-          maxZoom: 17,
-          attribution: '© OpenTopoMap'
-        })
-      };
+    map.on('mousemove', (e) => {
+      document.getElementById('cursor-coords').textContent =
+        `Широта: ${e.latlng.lat.toFixed(5)}° • Долгота: ${e.latlng.lng.toFixed(5)}°`;
+    });
 
-      baseLayers.osm.addTo(map);
-      featureLayerGroup = L.featureGroup().addTo(map);
-      clusterGroup = L.markerClusterGroup({ chunkedLoading: true, maxClusterRadius: 45 });
-
-      map.on('mousemove', function (e) {
-        const el = document.getElementById('cursor-coords');
-        if (el) {
-          el.textContent = `WGS 84 (EPSG:4326) · Широта: ${e.latlng.lat.toFixed(6)}° · Долгота: ${e.latlng.lng.toFixed(6)}°`;
-        }
-      });
-    }
-
-    function setBaseLayer(key) {
-      if (!map || !baseLayers[key]) return;
-      Object.values(baseLayers).forEach(layer => map.removeLayer(layer));
-      baseLayers[key].addTo(map);
-
+    function setBasemap(type) {
+      Object.values(basemaps).forEach(l => map.removeLayer(l));
+      basemaps[type].addTo(map);
       ['osm', 'sat', 'topo'].forEach(k => {
-        const btn = document.getElementById(`layer-${k}`);
-        btn.className = k === key
-          ? 'px-2.5 py-1 rounded-lg text-xs font-semibold bg-sky-500 text-white transition'
-          : 'px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition';
+        document.getElementById(`bm-${k}`).className = k === type
+          ? 'px-2.5 py-1 text-xs font-semibold bg-sky-500 text-white'
+          : 'px-2.5 py-1 text-xs font-semibold text-slate-300 hover:bg-slate-800';
       });
     }
 
-    // =========================================================================
-    // 5. УПРАВЛЕНИЕ ТРЁХЪЯЗЫЧНОСТЬЮ (RU / KZ / EN)
-    // =========================================================================
-    function setAiLanguage(lang, announce = true) {
-      if (!I18N[lang]) return;
-      currentLang = lang;
-      const t = I18N[lang];
-
-      ['ru', 'kz', 'en'].forEach(l => {
-        const btn = document.getElementById(`lang-btn-${l}`);
-        btn.className = l === lang
-          ? 'px-2 py-1 rounded-md bg-sky-500 text-white transition'
-          : 'px-2 py-1 rounded-md text-slate-400 hover:text-white transition';
-      });
-
-      document.getElementById('ai-panel-title').textContent = t.panelTitle;
-      document.getElementById('relief-label').innerHTML = `<i class="fa-solid fa-mountain-sun text-sky-400 mr-1"></i>${t.reliefLabel}`;
-      document.getElementById('btn-audit-title').textContent = t.auditTitle;
-      document.getElementById('btn-audit-sub').textContent = t.auditSub;
-      document.getElementById('btn-calc-title').textContent = t.calcTitle;
-      document.getElementById('btn-calc-sub').textContent = t.calcSub;
-      document.getElementById('btn-report-title').textContent = t.reportTitle;
-      document.getElementById('btn-report-sub').textContent = t.reportSub;
-      document.getElementById('chat-input').placeholder = t.placeholder;
-
-      // Обновляем быстрые кнопки-подсказки
-      const qpBar = document.getElementById('quick-prompts-bar');
-      qpBar.innerHTML = t.quickPrompts
-        .map(p => `<button onclick="sendQuickPrompt('${escapeHtml(p)}')" class="shrink-0 px-2.5 py-1 rounded-full bg-slate-800 hover:bg-slate-700 text-[11px] text-slate-300 border border-slate-700 transition">${escapeHtml(p)}</button>`)
-        .join('');
-
-      if (!announce) {
-        clearChat();
-      } else {
-        const langNames = { ru: 'Русский', kz: 'Қазақша', en: 'English' };
-        showToast(`Язык ИИ-аналитика: ${langNames[lang]}`, 'info');
-      }
-    }
-
-    function detectQueryLanguage(text) {
-      const lower = text.toLowerCase();
-      // Специфические казахские буквы или ключевые геодезические слова на казахском
-      if (/[әіңғүұқөһ]/i.test(text) || /\b(тап|аудан|есеп|биіктік|қате|көрсет|нүкте|қандай|түзет)\b/i.test(lower)) {
-        return 'kz';
-      }
-      // Английский язык (латиница без кириллицы)
-      if (!/[а-яё]/i.test(text) && /[a-z]{3,}/i.test(text)) {
-        return 'en';
-      }
-      if (/[а-яё]/i.test(text)) {
-        return 'ru';
-      }
-      return currentLang;
+    function toggleClustering() {
+      useClustering = !useClustering;
+      document.getElementById('cluster-state').textContent = useClustering ? 'Авто' : 'Выкл';
+      renderMapLayer();
     }
 
     // =========================================================================
-    // 6. ГЕОДЕЗИЧЕСКИЕ ТРАНСФОРМАЦИИ (СК-42 / МСК КАЗАХСТАНА -> WGS 84) И ОСИ
+    // 4. ГЕОДЕЗИЧЕСКИЙ ПЕРЕСЧЁТ СК-42 / МСК (ГАУСС-КРЮГЕР) -> WGS 84
     // =========================================================================
-    function gaussKrugerToWgs84(coordA, coordB, forcedZone = null) {
-      let xNorth, yEast;
-      if (coordA > 3500000 && coordA < 7000000 && coordB < 3500000) {
-        xNorth = coordA;
-        yEast = coordB;
-      } else if (coordB > 3500000 && coordB < 7000000 && coordA < 3500000) {
-        xNorth = coordB;
-        yEast = coordA;
-      } else if (coordA > 3500000 && coordB > 7000000) {
-        xNorth = coordA;
-        yEast = coordB;
-      } else {
-        xNorth = coordB;
-        yEast = coordA;
+    function gaussKrugerToWGS84(xInput, yInput, forcedZone = null) {
+      // В геодезии X — северное направление (~5.6 млн м), Y — восточное (~13.3 млн м с номером зоны)
+      let north = xInput, east = yInput;
+      if (xInput > 10000000 && yInput < 9000000) {
+        east = xInput;
+        north = yInput;
       }
-
       let zone = forcedZone;
-      let yLocal = yEast;
-      if (yEast > 1000000) {
-        const detectedZone = Math.floor(yEast / 1000000);
-        if (!zone) zone = detectedZone;
-        yLocal = yEast - detectedZone * 1000000 - 500000;
-      } else {
-        if (!zone) zone = 13;
-        yLocal = yEast - 500000;
+      if (!zone) {
+        zone = east > 1000000 ? Math.floor(east / 1000000) : 13;
       }
+      const falseEasting = zone * 1000000 + 500000;
+      const dy = east - falseEasting;
 
+      // Эллипсоид Красовского (СК-42) -> WGS 84
       const a = 6378245.0;
       const f = 1 / 298.3;
       const e2 = 2 * f - f * f;
-      const ePrime2 = e2 / (1 - e2);
+      const ep2 = e2 / (1 - e2);
+      const l0 = (zone * 6 - 3) * Math.PI / 180;
 
-      const lon0 = (zone * 6 - 3) * (Math.PI / 180);
-      const M = xNorth;
-      const mu = M / (a * (1 - e2 / 4 - (3 * e2 * e2) / 64 - (5 * e2 * e2 * e2) / 256));
-
+      const M = north;
+      const mu = M / (a * (1 - e2 / 4 - 3 * e2 * e2 / 64 - 5 * Math.pow(e2, 3) / 256));
       const e1 = (1 - Math.sqrt(1 - e2)) / (1 + Math.sqrt(1 - e2));
-      const J1 = (3 * e1) / 2 - (27 * Math.pow(e1, 3)) / 32;
-      const J2 = (21 * Math.pow(e1, 2)) / 16 - (55 * Math.pow(e1, 4)) / 32;
-      const J3 = (151 * Math.pow(e1, 3)) / 96;
-      const J4 = (1097 * Math.pow(e1, 4)) / 512;
 
-      const fp = mu + J1 * Math.sin(2 * mu) + J2 * Math.sin(4 * mu) + J3 * Math.sin(6 * mu) + J4 * Math.sin(8 * mu);
+      const phi1 = mu
+        + (3 * e1 / 2 - 27 * Math.pow(e1, 3) / 32) * Math.sin(2 * mu)
+        + (21 * e1 * e1 / 16 - 55 * Math.pow(e1, 4) / 32) * Math.sin(4 * mu)
+        + (151 * Math.pow(e1, 3) / 96) * Math.sin(6 * mu);
 
-      const sinFp = Math.sin(fp);
-      const cosFp = Math.cos(fp);
-      const tanFp = Math.tan(fp);
+      const sinPhi1 = Math.sin(phi1);
+      const cosPhi1 = Math.cos(phi1);
+      const tanPhi1 = Math.tan(phi1);
 
-      const C1 = ePrime2 * cosFp * cosFp;
-      const T1 = tanFp * tanFp;
-      const R1 = (a * (1 - e2)) / Math.pow(1 - e2 * sinFp * sinFp, 1.5);
-      const N1 = a / Math.sqrt(1 - e2 * sinFp * sinFp);
-      const D = yLocal / N1;
+      const N1 = a / Math.sqrt(1 - e2 * sinPhi1 * sinPhi1);
+      const T1 = tanPhi1 * tanPhi1;
+      const C1 = ep2 * cosPhi1 * cosPhi1;
+      const R1 = a * (1 - e2) / Math.pow(1 - e2 * sinPhi1 * sinPhi1, 1.5);
+      const D = dy / N1;
 
-      const Q1 = (N1 * tanFp) / R1;
-      const Q2 = (D * D) / 2;
-      const Q3 = ((5 + 3 * T1 + 10 * C1 - 4 * C1 * C1 - 9 * ePrime2) * Math.pow(D, 4)) / 24;
-      const Q4 = ((61 + 90 * T1 + 298 * C1 + 45 * T1 * T1 - 3 * C1 * C1 - 252 * ePrime2) * Math.pow(D, 6)) / 720;
+      const latRad = phi1 - (N1 * tanPhi1 / R1) * (
+        D * D / 2
+        - (5 + 3 * T1 + 10 * C1 - 4 * C1 * C1 - 9 * ep2) * Math.pow(D, 4) / 24
+        + (61 + 90 * T1 + 298 * C1 + 45 * T1 * T1 - 252 * ep2 - 3 * C1 * C1) * Math.pow(D, 6) / 720
+      );
 
-      const latRad = fp - Q1 * (Q2 - Q3 + Q4);
+      const lonRad = l0 + (
+        D
+        - (1 + 2 * T1 + C1) * Math.pow(D, 3) / 6
+        + (5 - 2 * C1 + 28 * T1 - 3 * C1 * C1 + 8 * ep2 + 24 * T1 * T1) * Math.pow(D, 5) / 120
+      ) / cosPhi1;
 
-      const Q5 = D;
-      const Q6 = ((1 + 2 * T1 + C1) * Math.pow(D, 3)) / 6;
-      const Q7 = ((5 - 2 * C1 + 28 * T1 - 3 * C1 * C1 + 8 * ePrime2 + 24 * T1 * T1) * Math.pow(D, 5)) / 120;
-
-      const lonRad = lon0 + (Q5 - Q6 + Q7) / cosFp;
-
-      const latDeg = (latRad * 180) / Math.PI - 0.0003;
-      const lonDeg = (lonRad * 180) / Math.PI - 0.0011;
-
+      // Поправка перехода Красовский -> WGS 84 для территории РК (~ -1.1" по долготе)
+      const latDeg = latRad * 180 / Math.PI - 0.00012;
+      const lonDeg = lonRad * 180 / Math.PI - 0.00145;
       return [Number(lonDeg.toFixed(6)), Number(latDeg.toFixed(6))];
     }
 
-    function normalizeGeoJsonCoordinates(geojson, crsMode = 'AUTO') {
-      const cloned = JSON.parse(JSON.stringify(geojson));
-      let convertedFromMetric = false;
-      let swappedAxesCount = 0;
+    function normalizeCoordPair(coord, crsMode) {
+      let c0 = Number(coord[0]);
+      let c1 = Number(coord[1]);
+      const z = coord.length > 2 ? Number(coord[2]) : null;
 
-      const forcedZone = crsMode === 'SK42_Z13' ? 13 : crsMode === 'SK42_Z14' ? 14 : null;
-
-      function transformCoordPair(coord) {
-        if (!Array.isArray(coord) || coord.length < 2) return coord;
-        let c0 = Number(coord[0]);
-        let c1 = Number(coord[1]);
-        const z = coord.length > 2 ? Number(coord[2]) : null;
-
-        if (crsMode.startsWith('SK42') || (crsMode === 'AUTO' && (Math.abs(c0) > 100000 || Math.abs(c1) > 100000))) {
-          const [lon, lat] = gaussKrugerToWgs84(c0, c1, forcedZone);
-          convertedFromMetric = true;
-          return z !== null ? [lon, lat, z] : [lon, lat];
-        }
-
-        if (c0 >= 40 && c0 <= 56 && c1 >= 56.5 && c1 <= 88) {
-          swappedAxesCount++;
-          return z !== null ? [c1, c0, z] : [c1, c0];
-        }
-
-        return z !== null ? [c0, c1, z] : [c0, c1];
+      const isProjected = (Math.abs(c0) > 180 || Math.abs(c1) > 90) || crsMode.startsWith('sk42');
+      if (isProjected) {
+        const zone = crsMode === 'sk42_13' ? 13 : crsMode === 'sk42_14' ? 14 : null;
+        const [lon, lat] = gaussKrugerToWGS84(c0, c1, zone);
+        return z !== null && !isNaN(z) ? [lon, lat, z] : [lon, lat];
       }
 
-      function walkCoords(coords, depth) {
-        if (depth === 0) return transformCoordPair(coords);
-        return coords.map(sub => walkCoords(sub, depth - 1));
+      // Автоисправление перепутанных [Широта, Долгота] для Казахстана (широта 40..56, долгота 46..88)
+      if (c0 >= 40 && c0 <= 56 && c1 >= 46 && c1 <= 88) {
+        [c0, c1] = [c1, c0];
       }
-
-      function processGeometry(geom) {
-        if (!geom) return;
-        switch (geom.type) {
-          case 'Point': geom.coordinates = walkCoords(geom.coordinates, 0); break;
-          case 'MultiPoint':
-          case 'LineString': geom.coordinates = walkCoords(geom.coordinates, 1); break;
-          case 'MultiLineString':
-          case 'Polygon': geom.coordinates = walkCoords(geom.coordinates, 2); break;
-          case 'MultiPolygon': geom.coordinates = walkCoords(geom.coordinates, 3); break;
-          case 'GeometryCollection': (geom.geometries || []).forEach(processGeometry); break;
-        }
-      }
-
-      (cloned.features || []).forEach(f => processGeometry(f.geometry));
-
-      if (convertedFromMetric) showToast('Координаты СК-42 / МСК пересчитаны в WGS 84', 'info');
-      if (swappedAxesCount > 0) showToast(`Исправлен порядок осей [Широта, Долгота] у ${swappedAxesCount} точек`, 'warning');
-
-      return cloned;
+      return z !== null && !isNaN(z) ? [c0, c1, z] : [c0, c1];
     }
 
-    function reprocessCurrentWithCrs() {
-      if (!rawUploadedData) return;
+    function transformGeometryCoords(geom, crsMode) {
+      if (!geom) return geom;
+      const g = JSON.parse(JSON.stringify(geom));
+      if (g.type === 'Point') g.coordinates = normalizeCoordPair(g.coordinates, crsMode);
+      else if (g.type === 'LineString' || g.type === 'MultiPoint') g.coordinates = g.coordinates.map(c => normalizeCoordPair(c, crsMode));
+      else if (g.type === 'Polygon' || g.type === 'MultiLineString') g.coordinates = g.coordinates.map(ring => ring.map(c => normalizeCoordPair(c, crsMode)));
+      else if (g.type === 'MultiPolygon') g.coordinates = g.coordinates.map(poly => poly.map(ring => ring.map(c => normalizeCoordPair(c, crsMode))));
+      return g;
+    }
+
+    // =========================================================================
+    // 5. ЗАГРУЗКА ДАННЫХ И ПАРСЕР KML / GEOJSON
+    // =========================================================================
+    function loadPresetDataset(key) {
+      rawDataset = JSON.parse(JSON.stringify(PRESET_DATASETS[key]));
+      undoStack = [];
+      updateUndoButton();
+      highlightedIndices.clear();
+      document.getElementById('clear-filter-btn').classList.add('hidden');
+      if (key === 'almaty') document.getElementById('relief-mode').value = 'mountain';
+      else document.getElementById('relief-mode').value = 'auto';
+      reprocessCurrentDataset(true);
+    }
+
+    function reprocessCurrentDataset(fitBounds = false) {
+      if (!rawDataset) return;
       const crsMode = document.getElementById('crs-select').value;
-      const normalized = normalizeGeoJsonCoordinates(rawUploadedData, crsMode);
-      setActiveGeoJson(normalized, false);
-    }
+      let detectedProjected = false;
 
-    // =========================================================================
-    // 7. ПАРСЕР KML И ЗАГРУЗКА ФАЙЛОВ
-    // =========================================================================
-    function parseKmlToGeoJson(kmlText) {
-      const parser = new DOMParser();
-      const xml = parser.parseFromString(kmlText, 'text/xml');
-      const placemarks = Array.from(xml.getElementsByTagName('Placemark'));
-      const features = [];
+      const features = (rawDataset.features || []).map((f, idx) => {
+        const props = { ...(f.properties || {}) };
+        if (!props.id) props.id = `PT-${String(idx + 1).padStart(2, '0')}`;
+        if (!props.name) props.name = props.Name || `Объект #${idx + 1}`;
+        if (props.cadastre_num === undefined) props.cadastre_num = props.cadastre || '';
 
-      function parseCoordString(str) {
-        return str.trim().split(/\s+/).map(tuple => {
-          const parts = tuple.split(',').map(Number);
-          if (parts.length >= 2 && !isNaN(parts[0]) && !isNaN(parts[1])) {
-            return parts.length >= 3 && !isNaN(parts[2]) ? [parts[0], parts[1], parts[2]] : [parts[0], parts[1]];
-          }
-          return null;
-        }).filter(Boolean);
-      }
+        const rawFirst = getFirstCoord(f.geometry);
+        if (rawFirst && (Math.abs(rawFirst[0]) > 180 || Math.abs(rawFirst[1]) > 90)) detectedProjected = true;
 
-      placemarks.forEach((pm, idx) => {
-        const nameEl = pm.getElementsByTagName('name')[0];
-        const descEl = pm.getElementsByTagName('description')[0];
-
-        const props = {
-          id: `KML-${String(idx + 1).padStart(2, '0')}`,
-          name: nameEl ? nameEl.textContent.trim() : `Объект KML #${idx + 1}`,
-          type: 'KML объект',
-          cadastre_num: '',
-          elevation_z: null
-        };
-
-        if (descEl && descEl.textContent.trim()) props.description = descEl.textContent.trim();
-
-        Array.from(pm.getElementsByTagName('Data')).forEach(d => {
-          const key = d.getAttribute('name');
-          const valEl = d.getElementsByTagName('value')[0];
-          if (key && valEl) props[key] = valEl.textContent.trim();
-        });
-        Array.from(pm.getElementsByTagName('SimpleData')).forEach(sd => {
-          const key = sd.getAttribute('name');
-          if (key) props[key] = sd.textContent.trim();
-        });
-
-        let geometry = null;
-        const pointEl = pm.getElementsByTagName('Point')[0];
-        const lineEl = pm.getElementsByTagName('LineString')[0];
-        const polyEl = pm.getElementsByTagName('Polygon')[0];
-
-        if (polyEl) {
-          const outerEl = polyEl.getElementsByTagName('outerBoundaryIs')[0] || polyEl;
-          const coordsEl = outerEl.getElementsByTagName('coordinates')[0];
-          if (coordsEl) {
-            const ring = parseCoordString(coordsEl.textContent);
-            if (ring.length >= 3) {
-              geometry = { type: 'Polygon', coordinates: [ring] };
-              props.type = 'Полигон KML';
-              if (ring[0][2] !== undefined) props.elevation_z = ring[0][2];
-            }
-          }
-        } else if (lineEl) {
-          const coordsEl = lineEl.getElementsByTagName('coordinates')[0];
-          if (coordsEl) {
-            const line = parseCoordString(coordsEl.textContent);
-            if (line.length >= 2) {
-              geometry = { type: 'LineString', coordinates: line };
-              props.type = 'Линия KML';
-              if (line[0][2] !== undefined) props.elevation_z = line[0][2];
-            }
-          }
-        } else if (pointEl) {
-          const coordsEl = pointEl.getElementsByTagName('coordinates')[0];
-          if (coordsEl) {
-            const pts = parseCoordString(coordsEl.textContent);
-            if (pts.length > 0) {
-              geometry = { type: 'Point', coordinates: pts[0] };
-              props.type = 'Точка KML';
-              if (pts[0][2] !== undefined) props.elevation_z = pts[0][2];
-            }
-          }
+        const normGeom = transformGeometryCoords(f.geometry, crsMode);
+        const firstNorm = getFirstCoord(normGeom);
+        if (props.elevation_z === undefined || props.elevation_z === null || props.elevation_z === '') {
+          props.elevation_z = firstNorm && firstNorm.length > 2 ? firstNorm[2] : (props.ele || props.z || null);
+        } else {
+          props.elevation_z = Number(props.elevation_z);
         }
 
-        if (props.elevation_z === null) {
-          const altKey = Object.keys(props).find(k => /^(z|elev|elevation|height|высота|отметка)$/i.test(k));
-          if (altKey && !isNaN(parseFloat(props[altKey]))) props.elevation_z = parseFloat(props[altKey]);
-        }
-
-        if (geometry) features.push({ type: 'Feature', properties: props, geometry });
+        return { type: 'Feature', properties: props, geometry: normGeom };
       });
 
-      return { type: 'FeatureCollection', name: 'Импортированный слой KML', features };
+      currentGeoJSON = { type: 'FeatureCollection', features };
+      document.getElementById('active-crs-label').textContent =
+        detectedProjected || crsMode.startsWith('sk42')
+          ? 'СК-42/МСК → WGS 84 (EPSG:4326)'
+          : 'WGS 84 (EPSG:4326)';
+
+      runSpatialAudit(false);
+      renderMapLayer(fitBounds);
+      renderAttributeTable();
+      updateKPIs();
     }
 
-    function initDragAndDrop() {
-      const wrapper = document.getElementById('map-wrapper');
-      const overlay = document.getElementById('drop-overlay');
-
-      ['dragenter', 'dragover'].forEach(evtName => {
-        wrapper.addEventListener(evtName, e => {
-          e.preventDefault();
-          e.stopPropagation();
-          overlay.classList.remove('hidden');
-        });
-      });
-
-      ['dragleave', 'drop'].forEach(evtName => {
-        wrapper.addEventListener(evtName, e => {
-          e.preventDefault();
-          e.stopPropagation();
-          overlay.classList.add('hidden');
-        });
-      });
-
-      wrapper.addEventListener('drop', e => {
-        const files = e.dataTransfer.files;
-        if (files && files.length > 0) processUploadedFile(files[0]);
-      });
+    function getFirstCoord(geom) {
+      if (!geom || !geom.coordinates) return null;
+      let c = geom.coordinates;
+      while (Array.isArray(c) && Array.isArray(c[0])) c = c[0];
+      return c;
     }
 
     function handleFileUpload(event) {
       const file = event.target.files[0];
-      if (file) processUploadedFile(file);
-      event.target.value = '';
-    }
-
-    function processUploadedFile(file) {
-      const loader = document.getElementById('map-loader');
-      loader.classList.remove('hidden');
-
+      if (!file) return;
       const reader = new FileReader();
-      reader.onload = function (e) {
-        setTimeout(() => {
-          try {
-            const text = e.target.result;
-            let parsed = null;
-            if (file.name.toLowerCase().endsWith('.kml') || text.trim().startsWith('<?xml') || text.includes('<kml')) {
-              parsed = parseKmlToGeoJson(text);
-            } else {
-              parsed = JSON.parse(text);
-              if (parsed.type === 'Feature') parsed = { type: 'FeatureCollection', features: [parsed] };
-            }
-
-            if (!parsed || !Array.isArray(parsed.features) || parsed.features.length === 0) {
-              throw new Error('Файл не содержит распознаваемых геообъектов.');
-            }
-
-            rawUploadedData = parsed;
-            historyStack = [];
-            updateUndoButton();
-
-            const crsMode = document.getElementById('crs-select').value;
-            const normalized = normalizeGeoJsonCoordinates(parsed, crsMode);
-            setActiveGeoJson(normalized, true);
-
-            const msgs = {
-              ru: `📂 Загружен файл <strong>${escapeHtml(file.name)}</strong> (${normalized.features.length} объектов).`,
-              kz: `📂 <strong>${escapeHtml(file.name)}</strong> файлы жүктелді (${normalized.features.length} нысан).`,
-              en: `📂 Loaded file <strong>${escapeHtml(file.name)}</strong> (${normalized.features.length} features).`
-            };
-            addChatMessage('ai', msgs[currentLang]);
-          } catch (err) {
-            showToast(`Ошибка чтения файла: ${err.message}`, 'error');
-          } finally {
-            loader.classList.add('hidden');
+      reader.onload = (e) => {
+        try {
+          const text = e.target.result;
+          if (file.name.toLowerCase().endsWith('.kml')) {
+            rawDataset = parseKMLToGeoJSON(text);
+          } else {
+            const parsed = JSON.parse(text);
+            rawDataset = parsed.type === 'FeatureCollection'
+              ? parsed
+              : { type: 'FeatureCollection', features: parsed.type === 'Feature' ? [parsed] : [] };
           }
-        }, 120);
+          undoStack = [];
+          updateUndoButton();
+          highlightedIndices.clear();
+          reprocessCurrentDataset(true);
+          appendChatMessage('ai', `📂 Файл <b>${file.name}</b> успешно загружен (${currentGeoJSON.features.length} объектов).`);
+        } catch (err) {
+          alert('Ошибка чтения файла: ' + err.message);
+        }
       };
       reader.readAsText(file);
     }
 
-    function loadPresetDataset(key) {
-      const preset = PRESET_DATASETS[key];
-      if (!preset) return;
-      rawUploadedData = JSON.parse(JSON.stringify(preset));
-      historyStack = [];
-      updateUndoButton();
-      activeFilterFn = null;
-      document.getElementById('clear-filter-btn').classList.add('hidden');
-      document.getElementById('relief-mode').value = 'auto';
-      setActiveGeoJson(rawUploadedData, true);
+    function parseKMLToGeoJSON(kmlText) {
+      const parser = new DOMParser();
+      const xml = parser.parseFromString(kmlText, 'text/xml');
+      const placemarks = Array.from(xml.getElementsByTagName('Placemark'));
+      const features = placemarks.map((pm, i) => {
+        const name = pm.getElementsByTagName('name')[0]?.textContent?.trim() || `KML-${i + 1}`;
+        const props = { id: `KML-${String(i + 1).padStart(2, '0')}`, name, cadastre_num: '' };
+        Array.from(pm.getElementsByTagName('Data')).forEach(d => {
+          const k = d.getAttribute('name');
+          const v = d.getElementsByTagName('value')[0]?.textContent?.trim();
+          if (k) props[k] = v;
+          if (k && k.toLowerCase().includes('cadast')) props.cadastre_num = v;
+        });
+
+        const parseCoordStr = (str) => str.trim().split(/\s+/).map(pair => {
+          const parts = pair.split(',').map(Number);
+          return parts.length >= 3 ? [parts[0], parts[1], parts[2]] : [parts[0], parts[1]];
+        });
+
+        let geometry = null;
+        const pt = pm.getElementsByTagName('Point')[0];
+        const ls = pm.getElementsByTagName('LineString')[0];
+        const poly = pm.getElementsByTagName('Polygon')[0];
+        if (pt) {
+          const coords = parseCoordStr(pt.getElementsByTagName('coordinates')[0].textContent);
+          geometry = { type: 'Point', coordinates: coords[0] };
+        } else if (ls) {
+          const coords = parseCoordStr(ls.getElementsByTagName('coordinates')[0].textContent);
+          geometry = { type: 'LineString', coordinates: coords };
+        } else if (poly) {
+          const coords = parseCoordStr(poly.getElementsByTagName('coordinates')[0].textContent);
+          geometry = { type: 'Polygon', coordinates: [coords] };
+        }
+        return geometry ? { type: 'Feature', properties: props, geometry } : null;
+      }).filter(Boolean);
+
+      return { type: 'FeatureCollection', features };
     }
+
+    // Drag & Drop
+    const mapWrap = document.getElementById('map-wrapper');
+    const dropOverlay = document.getElementById('drop-overlay');
+    mapWrap.addEventListener('dragover', (e) => { e.preventDefault(); dropOverlay.classList.remove('hidden'); });
+    mapWrap.addEventListener('dragleave', () => dropOverlay.classList.add('hidden'));
+    mapWrap.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropOverlay.classList.add('hidden');
+      if (e.dataTransfer.files.length) {
+        document.getElementById('file-input').files = e.dataTransfer.files;
+        handleFileUpload({ target: { files: e.dataTransfer.files } });
+      }
+    });
 
     // =========================================================================
-    // 8. СФЕРИЧЕСКИЕ ВЫЧИСЛЕНИЯ И АДАПТИВНЫЙ ИИ-АУДИТ
+    // 6. ПРОСТРАНСТВЕННЫЙ ИИ-АУДИТ, РАСЧЁТ ПЛОЩАДИ И UNDO
     // =========================================================================
-    function haversineDistance(lon1, lat1, lon2, lat2) {
-      const R = 6378137.0;
-      const dLat = ((lat2 - lat1) * Math.PI) / 180;
-      const dLon = ((lon2 - lon1) * Math.PI) / 180;
-      const a =
-        Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-        Math.cos((lat1 * Math.PI) / 180) * Math.cos((lat2 * Math.PI) / 180) *
-        Math.sin(dLon / 2) * Math.sin(dLon / 2);
-      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    function getMedian(arr) {
+      if (!arr.length) return 0;
+      const s = [...arr].sort((a, b) => a - b);
+      const mid = Math.floor(s.length / 2);
+      return s.length % 2 !== 0 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
     }
 
-    function ringAreaSqMeters(ring) {
-      if (!ring || ring.length < 3) return 0;
-      const R = 6378137.0;
-      let area = 0;
-      for (let i = 0; i < ring.length; i++) {
-        const p1 = ring[i];
-        const p2 = ring[(i + 1) % ring.length];
-        area += (((p2[0] - p1[0]) * Math.PI) / 180) * (2 + Math.sin((p1[1] * Math.PI) / 180) + Math.sin((p2[1] * Math.PI) / 180));
-      }
-      return Math.abs((area * R * R) / 2);
-    }
-
-    function ringPerimeterMeters(ring) {
-      if (!ring || ring.length < 2) return 0;
-      let dist = 0;
-      for (let i = 0; i < ring.length - 1; i++) {
-        dist += haversineDistance(ring[i][0], ring[i][1], ring[i + 1][0], ring[i + 1][1]);
-      }
-      return dist;
-    }
-
-    function getFeatureZ(feature) {
-      if (!feature) return null;
-      const p = feature.properties || {};
-      if (p.elevation_z !== undefined && p.elevation_z !== null && p.elevation_z !== '' && !isNaN(Number(p.elevation_z))) {
-        return Number(p.elevation_z);
-      }
-      if (feature.geometry && feature.geometry.type === 'Point' && feature.geometry.coordinates.length >= 3) {
-        const z = Number(feature.geometry.coordinates[2]);
-        if (!isNaN(z)) return z;
-      }
-      return null;
-    }
-
-    function computeLayerMetrics(geojson) {
-      let totalAreaSqM = 0;
-      let totalPerimeterM = 0;
-      let totalLineLengthM = 0;
-      const zValues = [];
-      const pointCoords = [];
-
-      function extractFromGeom(geom, props) {
-        if (!geom) return;
-        if (geom.type === 'Point') {
-          pointCoords.push(geom.coordinates);
-          const z = getFeatureZ({ geometry: geom, properties: props });
-          if (z !== null) zValues.push(z);
-        } else if (geom.type === 'MultiPoint') {
-          geom.coordinates.forEach(c => {
-            pointCoords.push(c);
-            if (c[2] !== undefined && !isNaN(c[2])) zValues.push(Number(c[2]));
-          });
-        } else if (geom.type === 'LineString') {
-          totalLineLengthM += ringPerimeterMeters(geom.coordinates);
-          geom.coordinates.forEach(c => { if (c[2] !== undefined) zValues.push(Number(c[2])); });
-        } else if (geom.type === 'MultiLineString') {
-          geom.coordinates.forEach(line => { totalLineLengthM += ringPerimeterMeters(line); });
-        } else if (geom.type === 'Polygon') {
-          if (geom.coordinates[0]) {
-            totalAreaSqM += ringAreaSqMeters(geom.coordinates[0]);
-            totalPerimeterM += ringPerimeterMeters(geom.coordinates[0]);
-          }
-          for (let h = 1; h < geom.coordinates.length; h++) totalAreaSqM -= ringAreaSqMeters(geom.coordinates[h]);
-        } else if (geom.type === 'MultiPolygon') {
-          geom.coordinates.forEach(poly => {
-            if (poly[0]) {
-              totalAreaSqM += ringAreaSqMeters(poly[0]);
-              totalPerimeterM += ringPerimeterMeters(poly[0]);
-            }
-          });
-        } else if (geom.type === 'GeometryCollection') {
-          (geom.geometries || []).forEach(g => extractFromGeom(g, props));
-        }
-      }
-
-      (geojson.features || []).forEach(f => extractFromGeom(f.geometry, f.properties || {}));
-
-      let maxBasisM = 0;
-      for (let i = 0; i < Math.min(pointCoords.length, 300); i++) {
-        for (let j = i + 1; j < Math.min(pointCoords.length, 300); j++) {
-          const d = haversineDistance(pointCoords[i][0], pointCoords[i][1], pointCoords[j][0], pointCoords[j][1]);
-          if (d > maxBasisM) maxBasisM = d;
-        }
-      }
-
-      const minZ = zValues.length ? Math.min(...zValues) : 0;
-      const maxZ = zValues.length ? Math.max(...zValues) : 0;
-      const avgZ = zValues.length ? zValues.reduce((a, b) => a + b, 0) / zValues.length : 0;
-
-      return {
-        count: (geojson.features || []).length,
-        areaSqM: Math.max(0, totalAreaSqM),
-        areaHa: Math.max(0, totalAreaSqM / 10000),
-        perimeterM: totalPerimeterM,
-        lineLengthM: totalLineLengthM,
-        maxBasisM,
-        minZ,
-        maxZ,
-        avgZ,
-        hasZ: zValues.length > 0
-      };
-    }
-
-    function formatIssueLabel(iss, id, lang) {
-      if (iss.type === 'duplicate') {
-        if (lang === 'kz') return `Пикет дубликаты (${id}): координаталары (${iss.lat.toFixed(5)}°, ${iss.lon.toFixed(5)}°) ${iss.origId} нысанымен сәйкес келеді.`;
-        if (lang === 'en') return `Duplicate picket (${id}): coordinates (${iss.lat.toFixed(5)}°, ${iss.lon.toFixed(5)}°) match feature ${iss.origId}.`;
-        return `Дубликат пикета (${id}): координаты (${iss.lat.toFixed(5)}°, ${iss.lon.toFixed(5)}°) совпадают с объектом ${iss.origId}.`;
-      }
-      if (iss.type === 'z_outlier') {
-        if (lang === 'kz') return `Z белгісінің ауытқуы (${id}): Z = ${iss.z} м биіктігі учаске медианасынан (${iss.medianZ.toFixed(1)} м) ${iss.diff.toFixed(1)} м-ге ауытқиды.`;
-        if (lang === 'en') return `Z elevation outlier (${id}): Z = ${iss.z} m deviates from layer median (${iss.medianZ.toFixed(1)} m) by ${iss.diff.toFixed(1)} m.`;
-        return `Выброс отметки Z (${id}): высота Z = ${iss.z} м отклоняется от медианы участка (${iss.medianZ.toFixed(1)} м) на ${iss.diff.toFixed(1)} м.`;
-      }
-      if (iss.type === 'empty_field') {
-        if (lang === 'kz') return `Бос атрибут (${id}): міндетті «${iss.field}» өрісі толтырылмаған.`;
-        if (lang === 'en') return `Empty attribute (${id}): required field "${iss.field}" is missing.`;
-        return `Пустой атрибут (${id}): не заполнено обязательное поле «${iss.field}».`;
-      }
-      return '';
-    }
-
-    function runAiAudit(updateUi = true) {
-      if (!currentGeoJson) return [];
-      const features = currentGeoJson.features || [];
-      const reliefMode = document.getElementById('relief-mode').value;
+    function runSpatialAudit(announceInChat = true) {
+      if (!currentGeoJSON) return [];
+      const features = currentGeoJSON.features;
       const anomalies = [];
-
-      const zList = features.map(f => getFeatureZ(f)).filter(z => z !== null).sort((a, b) => a - b);
-      let medianZ = 0;
-      let thresholdZ = 50;
-
-      if (zList.length > 0) {
-        const mid = Math.floor(zList.length / 2);
-        medianZ = zList.length % 2 !== 0 ? zList[mid] : (zList[mid - 1] + zList[mid]) / 2;
-        if (reliefMode === 'flat') thresholdZ = 50;
-        else if (reliefMode === 'mountain') thresholdZ = 350;
-        else {
-          const q1 = zList[Math.floor(zList.length * 0.25)];
-          const q3 = zList[Math.floor(zList.length * 0.75)];
-          const iqr = Math.max(q3 - q1, 15);
-          thresholdZ = Math.max(60, iqr * 3.5);
-        }
-      }
-
       const seenCoords = new Map();
 
+      const validZ = features
+        .map(f => Number(f.properties.elevation_z))
+        .filter(z => !isNaN(z) && z !== 0);
+      const medZ = getMedian(validZ);
+
+      const reliefMode = document.getElementById('relief-mode').value;
+      const zThreshold = reliefMode === 'flat' ? 50 : reliefMode === 'mountain' ? 450 : 180;
+
       features.forEach((f, idx) => {
-        const p = f.properties || {};
-        const featId = p.id || `#${idx + 1}`;
-        const issues = [];
+        const p = f.properties;
+        const c = getFirstCoord(f.geometry);
 
-        if (f.geometry && f.geometry.type === 'Point') {
-          const [lon, lat] = f.geometry.coordinates;
-          const key = `${lon.toFixed(6)},${lat.toFixed(6)}`;
+        // 1. Проверка дубликатов точек
+        if (f.geometry.type === 'Point' && c) {
+          const key = `${c[0].toFixed(6)},${c[1].toFixed(6)}`;
           if (seenCoords.has(key)) {
-            issues.push({ type: 'duplicate', lon, lat, origId: seenCoords.get(key) });
+            anomalies.push({
+              index: idx,
+              id: p.id,
+              type: 'duplicate',
+              severity: 'high',
+              title: `Дубликат координат (${p.id})`,
+              desc: `Совпадает с пикетом ${seenCoords.get(key)} (${c[1].toFixed(5)}°, ${c[0].toFixed(5)}°)`
+            });
           } else {
-            seenCoords.set(key, featId);
+            seenCoords.set(key, p.id);
           }
         }
 
-        const z = getFeatureZ(f);
-        if (z !== null && zList.length >= 3) {
-          const diff = Math.abs(z - medianZ);
-          if (diff > thresholdZ) {
-            issues.push({ type: 'z_outlier', z, medianZ, diff });
-          }
+        // 2. Проверка выбросов высоты Z
+        const z = Number(p.elevation_z);
+        if (!isNaN(z) && validZ.length >= 3 && Math.abs(z - medZ) > zThreshold) {
+          anomalies.push({
+            index: idx,
+            id: p.id,
+            type: 'elevation',
+            severity: 'high',
+            title: `Аномальный скачок высоты Z (${p.id})`,
+            desc: `Отметка Z = ${z} м при медиане участка ${medZ.toFixed(1)} м (допуск ±${zThreshold} м)`
+          });
         }
 
-        if (p.cadastre_num !== undefined && String(p.cadastre_num).trim() === '') {
-          issues.push({ type: 'empty_field', field: 'cadastre_num' });
-        } else if (!p.name || String(p.name).trim() === '') {
-          issues.push({ type: 'empty_field', field: 'name' });
-        }
-
-        if (issues.length > 0) {
-          anomalies.push({ index: idx, id: featId, issues });
+        // 3. Проверка пустого кадастрового номера
+        if (!p.cadastre_num || String(p.cadastre_num).trim() === '') {
+          anomalies.push({
+            index: idx,
+            id: p.id,
+            type: 'attribute',
+            severity: 'medium',
+            title: `Пустой кадастровый номер (${p.id})`,
+            desc: `Не заполнен обязательный атрибут cadastre_num`
+          });
         }
       });
 
-      auditResults = anomalies;
+      currentAnomalies = anomalies;
+      document.getElementById('anomaly-badge').textContent = anomalies.length;
+      renderAnomalyList();
+      updateKPIs();
 
-      if (updateUi) {
-        updateStatsAndBadges();
-        renderMapFeatures();
-        renderTable();
+      if (announceInChat) {
+        const t = I18N[currentLang];
+        if (!anomalies.length) {
+          appendChatMessage('ai', t.noErrors);
+        } else {
+          const listHtml = anomalies.map(a => `• <b>${a.title}</b>: ${a.desc}`).join('<br>');
+          appendChatMessage('ai', `${t.foundErrors(anomalies.length)}<br>${listHtml}`);
+        }
       }
       return anomalies;
     }
 
-    function autoFixAnomalies(langOverride = null) {
-      const lang = langOverride || currentLang;
-      const t = I18N[lang];
-      if (!currentGeoJson || auditResults.length === 0) return;
-
-      historyStack.push(JSON.parse(JSON.stringify(currentGeoJson)));
-      if (historyStack.length > 15) historyStack.shift();
+    function saveStateForUndo() {
+      undoStack.push(JSON.stringify(currentGeoJSON));
+      if (undoStack.length > 15) undoStack.shift();
       updateUndoButton();
-
-      const duplicateIndices = new Set();
-      let fixedZCount = 0;
-      let fixedFieldsCount = 0;
-
-      const validCadastre = (currentGeoJson.features || [])
-        .map(f => f.properties && f.properties.cadastre_num)
-        .find(val => val && String(val).trim() !== '') || '21:320:148:0414';
-
-      auditResults.forEach(item => {
-        const feat = currentGeoJson.features[item.index];
-        if (!feat) return;
-        item.issues.forEach(iss => {
-          if (iss.type === 'duplicate') duplicateIndices.add(item.index);
-          else if (iss.type === 'z_outlier') {
-            const cleanZ = Number(iss.medianZ.toFixed(2));
-            feat.properties.elevation_z = cleanZ;
-            if (feat.geometry && feat.geometry.type === 'Point' && feat.geometry.coordinates.length >= 3) {
-              feat.geometry.coordinates[2] = cleanZ;
-            }
-            fixedZCount++;
-          } else if (iss.type === 'empty_field') {
-            if (iss.field === 'cadastre_num') feat.properties.cadastre_num = validCadastre;
-            else if (iss.field === 'name') feat.properties.name = `Object ${feat.properties.id || item.index + 1}`;
-            fixedFieldsCount++;
-          }
-        });
-      });
-
-      currentGeoJson.features = currentGeoJson.features.filter((_, idx) => !duplicateIndices.has(idx));
-      runAiAudit(true);
-
-      addChatMessage('ai', t.fixSuccess(duplicateIndices.size, fixedZCount, fixedFieldsCount));
-      showToast('100% · OK', 'success');
     }
 
     function undoLastAction() {
-      if (historyStack.length === 0) return;
-      const previous = historyStack.pop();
+      if (!undoStack.length) return;
+      currentGeoJSON = JSON.parse(undoStack.pop());
       updateUndoButton();
-      setActiveGeoJson(previous, false);
-      const msgs = {
-        ru: '↩️ Действие отменено (<strong>Undo</strong>): восстановлено предыдущее состояние слоя.',
-        kz: '↩️ Әрекет болдырылмады (<strong>Undo</strong>): қабаттың алдыңғы күйі қалпына келтірілді.',
-        en: '↩️ Action undone (<strong>Undo</strong>): previous layer state restored.'
-      };
-      addChatMessage('ai', msgs[currentLang]);
+      runSpatialAudit(false);
+      renderMapLayer(false);
+      renderAttributeTable();
+      updateKPIs();
+      appendChatMessage('ai', '↩️ Последнее изменение отменено (Undo). Исходные точки восстановлены.');
     }
 
     function updateUndoButton() {
-      document.getElementById('undo-btn').disabled = historyStack.length === 0;
+      document.getElementById('undo-btn').disabled = undoStack.length === 0;
     }
 
-    // =========================================================================
-    // 9. КАРТА И ТАБЛИЦА АТРИБУТОВ
-    // =========================================================================
-    function setActiveGeoJson(geojson, fitBounds = true) {
-      currentGeoJson = geojson;
-      runAiAudit(true);
-      if (fitBounds) fitMapBounds();
+    function fixAllAnomalies() {
+      if (!currentAnomalies.length) {
+        appendChatMessage('ai', I18N[currentLang].noErrors);
+        return;
+      }
+      saveStateForUndo();
+      const fixedCount = currentAnomalies.length;
+
+      const validZ = currentGeoJSON.features
+        .map(f => Number(f.properties.elevation_z))
+        .filter(z => !isNaN(z) && z !== 0);
+      const medZ = Number(getMedian(validZ).toFixed(1));
+      const commonCadastre = currentGeoJSON.features.map(f => f.properties.cadastre_num).find(c => c && c.trim() !== '') || '21:320:148:0414';
+
+      const dupIndices = new Set(currentAnomalies.filter(a => a.type === 'duplicate').map(a => a.index));
+      const elevIndices = new Set(currentAnomalies.filter(a => a.type === 'elevation').map(a => a.index));
+      const attrIndices = new Set(currentAnomalies.filter(a => a.type === 'attribute').map(a => a.index));
+
+      currentGeoJSON.features = currentGeoJSON.features.filter((f, idx) => {
+        if (dupIndices.has(idx)) return false;
+        if (elevIndices.has(idx)) {
+          f.properties.elevation_z = medZ;
+          if (f.geometry.type === 'Point' && f.geometry.coordinates.length > 2) {
+            f.geometry.coordinates[2] = medZ;
+          }
+        }
+        if (attrIndices.has(idx)) {
+          f.properties.cadastre_num = commonCadastre;
+        }
+        return true;
+      });
+
+      runSpatialAudit(false);
+      renderMapLayer(false);
+      renderAttributeTable();
+      updateKPIs();
+      appendChatMessage('ai', I18N[currentLang].fixedMsg(fixedCount));
     }
 
-    function updateStatsAndBadges() {
-      const metrics = computeLayerMetrics(currentGeoJson);
-      document.getElementById('stat-count').textContent = metrics.count;
-      document.getElementById('stat-area').textContent = metrics.areaHa > 0 ? `${metrics.areaHa.toFixed(2)} га` : `${(metrics.lineLengthM / 1000).toFixed(2)} км`;
-      document.getElementById('stat-z').textContent = metrics.hasZ ? `${metrics.minZ.toFixed(1)} / ${metrics.maxZ.toFixed(1)} м` : '—';
+    // Сферический расчёт площади полигона (формула Жирара / WGS 84) и периметра
+    function calculateGeodesicMetrics() {
+      const R = 6378137.0;
+      let totalAreaM2 = 0;
+      let totalLengthM = 0;
 
-      const anomalyCount = auditResults.length;
-      const quality = metrics.count > 0 ? Math.max(0, Math.round(((metrics.count - anomalyCount) / metrics.count) * 100)) : 100;
+      const ringArea = (coords) => {
+        let area = 0;
+        if (coords.length < 3) return 0;
+        for (let i = 0; i < coords.length - 1; i++) {
+          const [lon1, lat1] = coords[i];
+          const [lon2, lat2] = coords[i + 1];
+          area += (lon2 - lon1) * Math.PI / 180 * (2 + Math.sin(lat1 * Math.PI / 180) + Math.sin(lat2 * Math.PI / 180));
+        }
+        return Math.abs(area * R * R / 2);
+      };
+
+      const lineLength = (coords) => {
+        let len = 0;
+        for (let i = 0; i < coords.length - 1; i++) {
+          const p1 = L.latLng(coords[i][1], coords[i][0]);
+          const p2 = L.latLng(coords[i + 1][1], coords[i + 1][0]);
+          len += p1.distanceTo(p2);
+        }
+        return len;
+      };
+
+      const pts = [];
+      (currentGeoJSON?.features || []).forEach(f => {
+        const g = f.geometry;
+        if (!g) return;
+        if (g.type === 'Point') pts.push(g.coordinates);
+        else if (g.type === 'Polygon') {
+          totalAreaM2 += ringArea(g.coordinates[0]);
+          totalLengthM += lineLength(g.coordinates[0]);
+        } else if (g.type === 'MultiPolygon') {
+          g.coordinates.forEach(poly => {
+            totalAreaM2 += ringArea(poly[0]);
+            totalLengthM += lineLength(poly[0]);
+          });
+        } else if (g.type === 'LineString') {
+          totalLengthM += lineLength(g.coordinates);
+        }
+      });
+
+      // Если полигона нет, но есть >= 3 точек — считаем замыкающий контур по пикетам
+      if (totalAreaM2 === 0 && pts.length >= 3) {
+        const closed = [...pts, pts[0]];
+        totalAreaM2 = ringArea(closed);
+        totalLengthM = lineLength(closed);
+      }
+
+      const zVals = (currentGeoJSON?.features || [])
+        .map(f => Number(f.properties.elevation_z))
+        .filter(z => !isNaN(z) && z !== 0);
+
+      return {
+        areaHa: totalAreaM2 / 10000,
+        areaM2: totalAreaM2,
+        perimeterM: totalLengthM,
+        minZ: zVals.length ? Math.min(...zVals) : null,
+        maxZ: zVals.length ? Math.max(...zVals) : null,
+        avgZ: zVals.length ? zVals.reduce((a, b) => a + b, 0) / zVals.length : null
+      };
+    }
+
+    function updateKPIs() {
+      const count = currentGeoJSON?.features?.length || 0;
+      const m = calculateGeodesicMetrics();
+      document.getElementById('stat-count').textContent = count;
+      document.getElementById('table-count').textContent = count;
+      document.getElementById('stat-area').textContent = `${m.areaHa.toFixed(2)} га`;
+      document.getElementById('stat-z').textContent = m.minZ !== null ? `${m.minZ.toFixed(1)} / ${m.maxZ.toFixed(1)} м` : '—';
+
+      const quality = count === 0 ? 100 : Math.max(0, Math.round(((count - currentAnomalies.length) / count) * 100));
       const qEl = document.getElementById('stat-quality');
       qEl.textContent = `${quality}%`;
       qEl.className = quality === 100 ? 'text-emerald-400' : quality >= 70 ? 'text-amber-400' : 'text-rose-400';
-
-      document.getElementById('tab-all-count').textContent = metrics.count;
-      const badge = document.getElementById('anomaly-badge');
-      badge.textContent = anomalyCount;
-      badge.className = anomalyCount > 0
-        ? 'px-1.5 py-0.2 rounded-full text-[10px] bg-rose-500/20 text-rose-400 border border-rose-500/40 font-mono font-bold'
-        : 'px-1.5 py-0.2 rounded-full text-[10px] bg-emerald-500/20 text-emerald-400 font-mono';
-
-      const fixBtn = document.getElementById('quick-fix-table-btn');
-      if (anomalyCount > 0) fixBtn.classList.remove('hidden');
-      else fixBtn.classList.add('hidden');
     }
 
-    function renderMapFeatures() {
-      if (!map) return;
-      featureLayerGroup.clearLayers();
-      clusterGroup.clearLayers();
-      if (map.hasLayer(clusterGroup)) map.removeLayer(clusterGroup);
+    // =========================================================================
+    // 7. ОТРИСОВКА КАРТЫ И ТАБЛИЦЫ АТРИБУТОВ
+    // =========================================================================
+    function renderMapLayer(fitBounds = false) {
+      map.removeLayer(geoLayerGroup);
+      map.removeLayer(clusterGroup);
+      geoLayerGroup = L.featureGroup();
+      clusterGroup = L.markerClusterGroup({ maxClusterRadius: 45 });
 
-      const anomalyIndices = new Set(auditResults.map(a => a.index));
-      const features = currentGeoJson.features || [];
-      const useClustering = clusteringMode === 'on' || (clusteringMode === 'auto' && features.length >= 80);
+      const anomalyMap = new Map();
+      currentAnomalies.forEach(a => anomalyMap.set(a.index, a));
 
-      features.forEach((feature, idx) => {
-        if (activeFilterFn && !activeFilterFn(feature, idx)) return;
-
-        const isAnomaly = anomalyIndices.has(idx);
-        const p = feature.properties || {};
-        const z = getFeatureZ(feature);
+      (currentGeoJSON?.features || []).forEach((f, idx) => {
+        const p = f.properties;
+        const anom = anomalyMap.get(idx);
+        const isHighlighted = highlightedIndices.has(idx);
 
         const popupHtml = `
-          <div class="text-xs space-y-1 min-w-[180px]">
-            <div class="font-bold text-sm ${isAnomaly ? 'text-rose-400' : 'text-sky-400'}">${escapeHtml(p.id || `#${idx + 1}`)}</div>
-            <div class="text-slate-200 font-medium">${escapeHtml(p.name || '—')}</div>
-            <div class="text-slate-400">Тип: <span class="text-slate-200">${escapeHtml(p.type || feature.geometry.type)}</span></div>
-            ${z !== null ? `<div class="text-slate-400">Z: <span class="font-mono text-white">${z} м</span></div>` : ''}
-            ${p.cadastre_num ? `<div class="text-slate-400">Кадастр: <span class="font-mono text-slate-200">${escapeHtml(p.cadastre_num)}</span></div>` : ''}
+          <div class="text-xs space-y-1 min-w-[190px]">
+            <div class="font-bold text-sky-400">${p.id} — ${p.name}</div>
+            <div>Кадастр: <span class="font-mono">${p.cadastre_num || 'не указан'}</span></div>
+            <div>Высота Z: <span class="font-mono text-emerald-400">${p.elevation_z ?? '—'} м</span></div>
+            ${anom ? `<div class="text-rose-400 font-semibold pt-1">⚠ ${anom.title}</div>` : ''}
           </div>
         `;
 
-        const geoLayer = L.geoJSON(feature, {
-          style: () => ({
-            color: isAnomaly ? '#ef4444' : '#0ea5e9',
-            weight: 3,
-            opacity: 0.9,
-            fillColor: isAnomaly ? '#ef4444' : '#0ea5e9',
-            fillOpacity: 0.16
-          }),
-          pointToLayer: (feat, latlng) => L.circleMarker(latlng, {
-            radius: isAnomaly ? 9 : 7,
-            fillColor: isAnomaly ? '#ef4444' : '#0ea5e9',
-            color: '#ffffff',
-            weight: 2,
-            opacity: 1,
-            fillOpacity: 0.9,
-            className: isAnomaly ? 'anomaly-pin' : ''
-          })
-        });
-
-        geoLayer.bindPopup(popupHtml);
-
-        if (useClustering && feature.geometry.type === 'Point') clusterGroup.addLayer(geoLayer);
-        else featureLayerGroup.addLayer(geoLayer);
-      });
-
-      if (useClustering) map.addLayer(clusterGroup);
-    }
-
-    function fitMapBounds() {
-      if (!map) return;
-      const combined = L.featureGroup([featureLayerGroup, clusterGroup]);
-      const bounds = combined.getBounds();
-      if (bounds.isValid()) map.fitBounds(bounds, { padding: [36, 36], maxZoom: 17 });
-    }
-
-    function toggleClustering() {
-      clusteringMode = clusteringMode === 'auto' ? 'on' : clusteringMode === 'on' ? 'off' : 'auto';
-      const labels = { auto: 'Кластеры: Авто', on: 'Кластеры: Вкл', off: 'Кластеры: Выкл' };
-      document.getElementById('cluster-label').textContent = labels[clusteringMode];
-      renderMapFeatures();
-    }
-
-    function switchBottomTab(tab) {
-      currentBottomTab = tab;
-      const btnAll = document.getElementById('btab-all');
-      const btnAnom = document.getElementById('btab-anomalies');
-
-      if (tab === 'all') {
-        btnAll.className = 'px-2.5 py-1 rounded-lg text-xs font-semibold bg-sky-500/20 text-sky-400 border border-sky-500/30';
-        btnAnom.className = 'px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-400 hover:text-white flex items-center gap-1.5';
-      } else {
-        btnAnom.className = 'px-2.5 py-1 rounded-lg text-xs font-semibold bg-rose-500/20 text-rose-400 border border-rose-500/30 flex items-center gap-1.5';
-        btnAll.className = 'px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-400 hover:text-white';
-      }
-      renderTable();
-    }
-
-    function renderTable() {
-      const tbody = document.getElementById('attributes-tbody');
-      if (!tbody || !currentGeoJson) return;
-
-      const query = document.getElementById('table-search').value.trim().toLowerCase();
-      const anomalyMap = new Map(auditResults.map(a => [a.index, a]));
-      const rows = [];
-
-      (currentGeoJson.features || []).forEach((feat, idx) => {
-        const isAnomaly = anomalyMap.has(idx);
-        if (currentBottomTab === 'anomalies' && !isAnomaly) return;
-
-        const p = feat.properties || {};
-        const z = getFeatureZ(feat);
-        const searchStr = `${p.id || ''} ${p.name || ''} ${p.type || ''} ${p.cadastre_num || ''}`.toLowerCase();
-        if (query && !searchStr.includes(query)) return;
-
-        let coordText = feat.geometry.type;
-        if (feat.geometry.type === 'Point') {
-          coordText = `${feat.geometry.coordinates[1].toFixed(5)}, ${feat.geometry.coordinates[0].toFixed(5)}`;
+        if (f.geometry.type === 'Point') {
+          const [lon, lat] = f.geometry.coordinates;
+          let marker;
+          if (anom) {
+            marker = L.marker([lat, lon], {
+              icon: L.divIcon({ className: '', html: '<div class="pulse-marker"></div>', iconSize: [20, 20], iconAnchor: [10, 10] })
+            });
+          } else if (isHighlighted) {
+            marker = L.marker([lat, lon], {
+              icon: L.divIcon({ className: '', html: '<div class="highlight-marker"></div>', iconSize: [20, 20], iconAnchor: [10, 10] })
+            });
+          } else {
+            marker = L.circleMarker([lat, lon], {
+              radius: 7, fillColor: '#10b981', color: '#ffffff', weight: 2, fillOpacity: 0.9
+            });
+          }
+          marker.bindPopup(popupHtml);
+          if (useClustering && !anom && !isHighlighted && currentGeoJSON.features.length > 25) {
+            clusterGroup.addLayer(marker);
+          } else {
+            geoLayerGroup.addLayer(marker);
+          }
+        } else {
+          const polyLayer = L.geoJSON(f, {
+            style: {
+              color: isHighlighted ? '#38bdf8' : '#0ea5e9',
+              weight: 3,
+              fillColor: '#0ea5e9',
+              fillOpacity: 0.16
+            }
+          }).bindPopup(popupHtml);
+          geoLayerGroup.addLayer(polyLayer);
         }
-
-        const statusBadge = isAnomaly
-          ? `<span class="px-2 py-0.5 rounded-md bg-rose-500/20 text-rose-400 border border-rose-500/30 font-semibold">Аномалия</span>`
-          : `<span class="px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">Норма</span>`;
-
-        const cadastreDisplay = p.cadastre_num && String(p.cadastre_num).trim() !== ''
-          ? escapeHtml(p.cadastre_num)
-          : `<span class="text-rose-400 italic">пусто</span>`;
-
-        rows.push(`
-          <tr onclick="focusFeatureOnMap(${idx})" class="cursor-pointer hover:bg-slate-800/70 transition ${isAnomaly ? 'bg-rose-950/20' : ''}">
-            <td class="py-1.5 px-3 text-slate-500">${idx + 1}</td>
-            <td class="py-1.5 px-3">${statusBadge}</td>
-            <td class="py-1.5 px-3 font-semibold text-white">${escapeHtml(p.id || `#${idx + 1}`)}</td>
-            <td class="py-1.5 px-3 text-slate-200 max-w-[190px] truncate">${escapeHtml(p.name || '—')}</td>
-            <td class="py-1.5 px-3 text-slate-400">${escapeHtml(p.type || feat.geometry.type)}</td>
-            <td class="py-1.5 px-3">${cadastreDisplay}</td>
-            <td class="py-1.5 px-3 ${isAnomaly && anomalyMap.get(idx).issues.some(i => i.type === 'z_outlier') ? 'text-rose-400 font-bold' : 'text-slate-200'}">${z !== null ? z : '—'}</td>
-            <td class="py-1.5 px-3 text-slate-400">${coordText}</td>
-          </tr>
-        `);
       });
 
-      tbody.innerHTML = rows.length
-        ? rows.join('')
-        : `<tr><td colspan="8" class="py-6 text-center text-slate-500 font-sans">Записей не найдено</td></tr>`;
+      geoLayerGroup.addTo(map);
+      if (clusterGroup.getLayers().length > 0) clusterGroup.addTo(map);
+      if (fitBounds) fitMapToLayer();
     }
 
-    function focusFeatureOnMap(idx) {
-      const feat = currentGeoJson.features[idx];
-      if (!feat) return;
-      const bounds = L.geoJSON(feat).getBounds();
-      if (bounds.isValid()) map.fitBounds(bounds, { maxZoom: 18, padding: [50, 50] });
+    function fitMapToLayer() {
+      const all = L.featureGroup([...geoLayerGroup.getLayers(), ...clusterGroup.getLayers()]);
+      if (all.getLayers().length > 0) {
+        map.fitBounds(all.getBounds(), { padding: [35, 35], maxZoom: 16 });
+      }
     }
 
-    // =========================================================================
-    // 10. ТРЁХЪЯЗЫЧНЫЙ ИИ-ЧАТ + ПОДКЛЮЧЕНИЕ GEMINI API (AQ.Ab... И AIza...)
-    // =========================================================================
-    function triggerAiAuditChat(langOverride = null) {
-      const lang = langOverride || currentLang;
-      const t = I18N[lang];
-      addChatMessage('user', t.auditUserCmd);
-      const anomalies = runAiAudit(true);
+    function clearHighlightFilter() {
+      highlightedIndices.clear();
+      document.getElementById('clear-filter-btn').classList.add('hidden');
+      renderMapLayer(false);
+      renderAttributeTable();
+    }
 
-      if (anomalies.length === 0) {
-        addChatMessage('ai', t.auditClean);
+    function renderAttributeTable() {
+      const tbody = document.getElementById('attribute-tbody');
+      const query = document.getElementById('table-search').value.toLowerCase().trim();
+      const anomalyIndices = new Set(currentAnomalies.map(a => a.index));
+
+      tbody.innerHTML = (currentGeoJSON?.features || []).map((f, idx) => {
+        const p = f.properties;
+        if (query && !`${p.id} ${p.name} ${p.cadastre_num}`.toLowerCase().includes(query)) return '';
+        const hasError = anomalyIndices.has(idx);
+        const c = getFirstCoord(f.geometry);
+        const coordText = c ? `${c[1].toFixed(5)}, ${c[0].toFixed(5)}` : '—';
+
+        return `
+          <tr onclick="focusFeature(${idx})" class="hover:bg-slate-800/70 cursor-pointer transition ${highlightedIndices.has(idx) ? 'bg-sky-500/15' : ''}">
+            <td class="py-1.5 px-2.5 text-slate-500">${idx + 1}</td>
+            <td class="py-1.5 px-2.5">
+              ${hasError
+                ? '<span class="px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-400 font-sans font-semibold">Аномалия</span>'
+                : '<span class="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-400 font-sans font-semibold">Норма</span>'}
+            </td>
+            <td class="py-1.5 px-2.5 text-white font-semibold">${p.id}</td>
+            <td class="py-1.5 px-2.5 font-sans text-slate-200">${p.name}</td>
+            <td class="py-1.5 px-2.5 text-slate-400">${f.geometry.type}</td>
+            <td class="py-1.5 px-2.5 ${p.cadastre_num ? 'text-slate-300' : 'text-rose-400 italic'}">${p.cadastre_num || 'пусто'}</td>
+            <td class="py-1.5 px-2.5 ${hasError ? 'text-rose-400 font-bold' : 'text-emerald-300'}">${p.elevation_z ?? '—'}</td>
+            <td class="py-1.5 px-2.5 text-slate-400">${coordText}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderAnomalyList() {
+      const box = document.getElementById('tab-content-anomalies');
+      if (!currentAnomalies.length) {
+        box.innerHTML = '<div class="text-emerald-400 font-semibold">✅ Ошибок и аномалий в текущем слое не обнаружено.</div>';
         return;
       }
-
-      const listHtml = anomalies
-        .flatMap(a => a.issues.map(iss => `<li class="mb-1.5">• ${escapeHtml(formatIssueLabel(iss, a.id, lang))}</li>`))
-        .join('');
-
-      addChatMessage('ai', `
-        <div>
-          <p class="font-bold text-white mb-1.5"><i class="fa-solid fa-magnifying-glass-chart text-sky-400 mr-1"></i> ${t.auditFoundTitle}</p>
-          <p class="text-slate-300 mb-2">${t.auditFoundCount(anomalies.length)}</p>
-          <ul class="text-slate-200 space-y-1 mb-3">${listHtml}</ul>
-          <button onclick="autoFixAnomalies('${lang}')" class="w-full py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition shadow">
-            <i class="fa-solid fa-wand-magic-sparkles"></i>
-            <span>${t.fixBtnText}</span>
-          </button>
+      box.innerHTML = currentAnomalies.map(a => `
+        <div onclick="focusFeature(${a.index})" class="p-2.5 rounded-lg bg-rose-950/30 border border-rose-500/30 flex items-center justify-between cursor-pointer hover:bg-rose-950/50">
+          <div>
+            <div class="font-bold text-rose-300">${a.title}</div>
+            <div class="text-slate-400 text-[11px]">${a.desc}</div>
+          </div>
+          <span class="text-[11px] text-sky-400 font-semibold">Показать →</span>
         </div>
-      `);
+      `).join('');
     }
 
-    function triggerGeoCalcChat(langOverride = null) {
-      const lang = langOverride || currentLang;
-      const t = I18N[lang];
-      addChatMessage('user', t.calcUserCmd);
-      const m = computeLayerMetrics(currentGeoJson);
-      addChatMessage('ai', t.calcResult(m));
+    function focusFeature(idx) {
+      const f = currentGeoJSON.features[idx];
+      if (!f) return;
+      const c = getFirstCoord(f.geometry);
+      if (c) map.setView([c[1], c[0]], 17);
     }
 
-    function triggerTechReportChat(langOverride = null) {
-      const lang = langOverride || currentLang;
-      const t = I18N[lang];
-      addChatMessage('user', t.reportUserCmd);
-      const m = computeLayerMetrics(currentGeoJson);
-      const anomalies = runAiAudit(false);
-      const quality = m.count > 0 ? Math.max(0, Math.round(((m.count - anomalies.length) / m.count) * 100)) : 100;
-      addChatMessage('ai', t.reportResult(currentGeoJson.name || 'Layer', m, quality, anomalies.length));
+    // =========================================================================
+    // 8. УМНЫЙ 3-ЯЗЫЧНЫЙ ИИ-ЧАТ + ДИНАМИЧЕСКИЙ ВЫЗОВ GEMINI API (AQ.Ab... / AIza...)
+    // =========================================================================
+    function appendChatMessage(role, htmlText) {
+      const box = document.getElementById('chat-messages');
+      const div = document.createElement('div');
+      div.className = role === 'user'
+        ? 'ml-8 p-2.5 rounded-xl bg-sky-500 text-white font-medium shadow'
+        : 'mr-4 p-2.5 rounded-xl bg-slate-800/90 border border-slate-700 text-slate-200 leading-relaxed';
+      div.innerHTML = htmlText;
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
     }
 
-    function sendQuickPrompt(text) {
+    function sendSuggestedPrompt(text) {
       document.getElementById('chat-input').value = text;
-      handleChatSubmit(new Event('submit'));
+      handleChatSubmit({ preventDefault: () => {} });
+    }
+
+    function triggerQuickAction(action) {
+      const t = I18N[currentLang];
+      const m = calculateGeodesicMetrics();
+      if (action === 'audit') {
+        runSpatialAudit(true);
+      } else if (action === 'calc') {
+        appendChatMessage('ai', `
+          ${t.calcHeader}<br>
+          • Площадь / Area: <b>${m.areaHa.toFixed(3)} га</b> (${Math.round(m.areaM2).toLocaleString()} м²)<br>
+          • Периметр / Perimeter: <b>${Math.round(m.perimeterM)} м</b><br>
+          • Высоты Z: мин <b>${m.minZ?.toFixed(1) ?? '—'} м</b>, макс <b>${m.maxZ?.toFixed(1) ?? '—'} м</b>, сред. <b>${m.avgZ?.toFixed(1) ?? '—'} м</b>
+        `);
+      } else if (action === 'report') {
+        appendChatMessage('ai', `
+          ${t.reportHeader}<br>
+          • Объектов / Features: <b>${currentGeoJSON.features.length}</b><br>
+          • Площадь контура: <b>${m.areaHa.toFixed(3)} га</b><br>
+          • Выявлено дефектов: <b>${currentAnomalies.length}</b><br>
+          • Рекомендация: ${currentAnomalies.length ? 'нажмите «Исправить всё» перед экспортом.' : 'слой полностью готов к сдаче в кадастр.'}
+        `);
+      }
     }
 
     async function handleChatSubmit(e) {
       e.preventDefault();
       const input = document.getElementById('chat-input');
-      const query = input.value.trim();
-      if (!query) return;
+      const userText = input.value.trim();
+      if (!userText) return;
       input.value = '';
 
-      // Автоматически определяем язык сообщения пользователя (KZ / RU / EN)
-      const detectedLang = detectQueryLanguage(query);
-      if (detectedLang !== currentLang) {
-        setAiLanguage(detectedLang, false);
-      }
-      const lang = detectedLang;
-      const t = I18N[lang];
+      const detectedLang = detectLanguage(userText);
+      if (detectedLang !== currentLang) setLanguage(detectedLang, true);
 
-      addChatMessage('user', escapeHtml(query));
-      const q = query.toLowerCase();
+      appendChatMessage('user', userText);
 
-      // 1. Встроенные команды аудита, автоисправления, отчётов и расчётов на 3 языках
-      if (/(аномал|ошибк|провер|аудит|дубликат|қате|тексер|audit|anomal|error|check|duplicate)/i.test(q)) {
-        triggerAiAuditChat(lang);
+      // Локальные пространственные команды с подсветкой на карте
+      const low = userText.toLowerCase();
+      if (/(аномал|ошиб|дефект|қате|anomal|error)/i.test(low)) {
+        runSpatialAudit(true);
         return;
       }
-
-      if (/(исправ|очист|удали дубл|түзет|тазала|fix|clean|repair)/i.test(q)) {
-        autoFixAnomalies(lang);
-        return;
-      }
-
-      if (/(отчёт|отчет|резюме|сводк|есеп|қорытынды|report|summary)/i.test(q)) {
-        triggerTechReportChat(lang);
-        return;
-      }
-
-      if (/(площад|периметр|размер|расчёт|расчет|аудан|периметр|есепте|area|perimeter|calc)/i.test(q)) {
-        triggerGeoCalcChat(lang);
-        return;
-      }
-
-      // Фильтрация по высоте Z на 3 языках:
-      // RU: "выше 350", "ниже 850"
-      // KZ: "350 м-ден жоғары", "850-ден төмен"
-      // EN: "above 350", "below 850", "> 350", "< 850"
-      let threshold = null;
-      let isAbove = true;
-
-      const ruEnAbove = q.match(/(?:выше|больше|above|over|>)\s*(\d+(?:[.,]\d+)?)/i);
-      const ruEnBelow = q.match(/(?:ниже|меньше|below|under|<)\s*(\d+(?:[.,]\d+)?)/i);
-      const kzAbove = q.match(/(\d+(?:[.,]\d+)?)\s*(?:м(?:-ден|-дан|-тен|-тан)?|метр)?\s*(?:жоғары|артық|көп)/i);
-      const kzBelow = q.match(/(\d+(?:[.,]\d+)?)\s*(?:м(?:-ден|-дан|-тен|-тан)?|метр)?\s*(?:төмен|аз|кем)/i);
-
-      if (ruEnAbove) { threshold = parseFloat(ruEnAbove[1].replace(',', '.')); isAbove = true; }
-      else if (ruEnBelow) { threshold = parseFloat(ruEnBelow[1].replace(',', '.')); isAbove = false; }
-      else if (kzAbove) { threshold = parseFloat(kzAbove[1].replace(',', '.')); isAbove = true; }
-      else if (kzBelow) { threshold = parseFloat(kzBelow[1].replace(',', '.')); isAbove = false; }
-
-      if (threshold !== null && !isNaN(threshold)) {
-        activeFilterFn = (feat) => {
-          const z = getFeatureZ(feat);
-          if (z === null) return false;
-          return isAbove ? z > threshold : z < threshold;
-        };
-
-        const matched = (currentGeoJson.features || []).filter((f, i) => activeFilterFn(f, i));
+      const aboveMatch = low.match(/(?:выше|жоғары|above|>)\s*(\d+(?:\.\d+)?)/i);
+      if (aboveMatch) {
+        const threshold = parseFloat(aboveMatch[1]);
+        highlightedIndices.clear();
+        currentGeoJSON.features.forEach((f, idx) => {
+          if (Number(f.properties.elevation_z) > threshold) highlightedIndices.add(idx);
+        });
         document.getElementById('clear-filter-btn').classList.remove('hidden');
-        renderMapFeatures();
-
-        const names = matched.map(f => `<strong>${escapeHtml(f.properties.id || 'ID')}</strong> (${getFeatureZ(f)} м)`).join(', ');
-        addChatMessage('ai', t.filterFound(isAbove, threshold, matched.length, names));
+        renderMapLayer(false);
+        renderAttributeTable();
+        appendChatMessage('ai', `🔍 Найдено объектов с отметкой <b>Z > ${threshold} м</b>: <b>${highlightedIndices.size}</b>. Маркеры подсвечены на карте.`);
         return;
       }
 
-      if (/(сброс|покажи все|все точки|қалпына|барлығын|reset|show all|clear filter)/i.test(q)) {
-        resetFilter();
-        addChatMessage('ai', t.filterReset);
+      const apiKey = localStorage.getItem('geovision_gemini_key') || '';
+      if (!apiKey) {
+        const m = calculateGeodesicMetrics();
+        appendChatMessage('ai', `
+          🧭 <b>Автономный гео-анализатор (${currentLang.toUpperCase()}):</b><br>
+          По слою: <b>${currentGeoJSON.features.length}</b> объектов, площадь <b>${m.areaHa.toFixed(3)} га</b>, дефектов <b>${currentAnomalies.length}</b>.<br>
+          <span class="text-slate-400 text-[11px]">Для свободного диалога с LLM укажите ключ Gemini в правом верхнем углу.</span>
+        `);
         return;
       }
 
-      // 2. Если введён API-ключ Gemini (AQ.Ab... или AIza...) — вызываем Gemini API с автоперебором моделей
-      const apiKey = localStorage.getItem(GEMINI_STORAGE_KEY);
-      if (apiKey) {
-        const loadingTexts = {
-          ru: 'Анализирую слой через Google Gemini...',
-          kz: 'Google Gemini арқылы қабатты талдаудамын...',
-          en: 'Analyzing layer with Google Gemini...'
-        };
-        const loadingId = addChatMessage('ai', `<i class="fa-solid fa-spinner fa-spin mr-1 text-sky-400"></i> ${loadingTexts[lang]}`);
-        try {
-          const reply = await callGeminiWithFallback(apiKey, query, lang);
-          updateChatMessage(loadingId, reply);
-          return;
-        } catch (err) {
-          const m = computeLayerMetrics(currentGeoJson);
-          const warnTexts = {
-            ru: `<span class="text-amber-400 text-[11px]">⚠️ Внешний API вернул ошибку (${escapeHtml(err.message)}). Переключено на автономный гео-анализатор:</span><br><br>${t.fallbackSummary(m)}`,
-            kz: `<span class="text-amber-400 text-[11px]">⚠️ Сыртқы API қате қайтарды (${escapeHtml(err.message)}). Автономды гео-анализатор іске қосылды:</span><br><br>${t.fallbackSummary(m)}`,
-            en: `<span class="text-amber-400 text-[11px]">⚠️ External API returned an error (${escapeHtml(err.message)}). Switched to offline spatial engine:</span><br><br>${t.fallbackSummary(m)}`
-          };
-          updateChatMessage(loadingId, warnTexts[lang]);
-          return;
-        }
-      }
+      // Вызов реального Google Gemini API с автоподбором доступной модели
+      const loadingId = 'msg-' + Date.now();
+      appendChatMessage('ai', `<span id="${loadingId}" class="text-sky-300"><i class="fa-solid fa-spinner fa-spin mr-1.5"></i>Gemini анализирует слой...</span>`);
 
-      // 3. Автономный ответ на выбранном языке (KZ / RU / EN)
-      const m = computeLayerMetrics(currentGeoJson);
-      addChatMessage('ai', t.fallbackSummary(m));
+      try {
+        const metrics = calculateGeodesicMetrics();
+        const langInstruction = currentLang === 'kz'
+          ? 'Отвечай строго на казахском языке (қазақ тілінде).'
+          : currentLang === 'en'
+            ? 'Respond strictly in English.'
+            : 'Отвечай строго на русском языке.';
+
+        const systemContext = `Ты — старший инженер-геодезист и ГИС-аналитик системы GeoVision AI (КазГАСА). ${langInstruction}
+Данные активного слоя:
+- Количество объектов: ${currentGeoJSON.features.length}
+- Площадь: ${metrics.areaHa.toFixed(3)} га, Периметр: ${Math.round(metrics.perimeterM)} м
+- Высоты Z: мин ${metrics.minZ} м, макс ${metrics.maxZ} м
+- Найденные аномалии: ${JSON.stringify(currentAnomalies)}
+- Объекты слоя: ${JSON.stringify(currentGeoJSON.features.map(f => ({ id: f.properties.id, name: f.properties.name, z: f.properties.elevation_z, cadastre: f.properties.cadastre_num, type: f.geometry.type })))}
+Вопрос пользователя: ${userText}`;
+
+        const answer = await callGeminiDynamic(systemContext, apiKey);
+        document.getElementById(loadingId).parentElement.innerHTML = answer.replace(/\n/g, '<br>');
+      } catch (err) {
+        const m = calculateGeodesicMetrics();
+        document.getElementById(loadingId).parentElement.innerHTML = `
+          <div class="text-amber-300 text-[11px] mb-1">⚠ Gemini API: ${err.message}. Переключено на локальный движок:</div>
+          <b>Сводка:</b> объектов ${currentGeoJSON.features.length}, площадь ${m.areaHa.toFixed(3)} га, выявлено дефектов: ${currentAnomalies.length}.
+        `;
+      }
     }
 
-    async function callGeminiWithFallback(apiKey, userPrompt, lang) {
-      const models = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'];
-      const langInstruction = {
-        ru: 'Отвечай строго на русском языке.',
-        kz: 'Жауапты тек қазақ тілінде, сауатты инженерлік-геодезиялық стильде бер.',
-        en: 'Respond strictly in English using clear geodesy and GIS engineering terminology.'
-      }[lang] || 'Отвечай на языке пользователя.';
+    async function callGeminiDynamic(promptText, apiKey) {
+      // Актуальные модели 2026 года (без устаревшей gemini-1.5-flash)
+      const candidates = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-3-flash-preview'];
 
-      const compactFeatures = (currentGeoJson.features || []).slice(0, 50).map(f => ({
-        id: f.properties?.id,
-        name: f.properties?.name,
-        type: f.geometry?.type,
-        z: getFeatureZ(f),
-        cadastre: f.properties?.cadastre_num,
-        coords: f.geometry?.type === 'Point' ? f.geometry.coordinates : '[geometry]'
-      }));
-
-      const payload = {
-        systemInstruction: {
-          parts: [{
-            text: `You are a senior geodesy and GIS engineer in GeoVision AI. ${langInstruction} Analyze the provided GeoJSON layer data concisely and accurately.`
-          }]
-        },
-        contents: [{
-          parts: [{
-            text: `Active layer JSON:\n${JSON.stringify(compactFeatures)}\n\nUser question: ${userPrompt}`
-          }]
-        }]
-      };
-
-      let lastError = 'Unknown error';
-      for (const model of models) {
-        try {
-          const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
-          const res = await fetch(url, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'x-goog-api-key': apiKey
-            },
-            body: JSON.stringify(payload)
-          });
-
-          const data = await res.json().catch(() => ({}));
-          if (!res.ok) {
-            lastError = data?.error?.message || `HTTP ${res.status}`;
-            continue;
+      // Автоматически подтягиваем реальный список моделей, доступных конкретно для ключа AQ.Ab... / AIza...
+      try {
+        const listRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`);
+        if (listRes.ok) {
+          const listData = await listRes.json();
+          const available = (listData.models || [])
+            .filter(m => (m.supportedGenerationMethods || []).includes('generateContent') && m.name.includes('gemini'))
+            .map(m => m.name.replace('models/', ''));
+          for (const mName of available) {
+            if (!candidates.includes(mName)) candidates.unshift(mName);
           }
-
-          const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-          if (text) {
-            return escapeHtml(text).replace(/\n/g, '<br>');
-          }
-        } catch (err) {
-          lastError = err.message;
         }
+      } catch (_) {}
+
+      let lastError = 'No compatible Gemini model found';
+      for (const model of candidates) {
+        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+        const res = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: promptText }] }]
+          })
+        });
+        const data = await res.json();
+        if (res.ok && data.candidates?.[0]?.content?.parts?.[0]?.text) {
+          return data.candidates[0].content.parts[0].text;
+        }
+        lastError = data.error?.message || `HTTP ${res.status}`;
       }
       throw new Error(lastError);
     }
 
-    function resetFilter() {
-      activeFilterFn = null;
-      document.getElementById('clear-filter-btn').classList.add('hidden');
-      renderMapFeatures();
-    }
-
-    function addChatMessage(role, html) {
-      const box = document.getElementById('chat-messages');
-      const id = 'msg-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
-      const div = document.createElement('div');
-      div.id = id;
-
-      if (role === 'user') {
-        div.className = 'ml-auto max-w-[85%] bg-sky-500 text-white rounded-2xl rounded-tr-sm px-3.5 py-2 font-medium shadow';
-        div.innerHTML = html;
-      } else {
-        div.className = 'mr-auto max-w-[95%] bg-[#0f172a] border border-slate-800 text-slate-200 rounded-2xl rounded-tl-sm p-3 shadow';
-        div.innerHTML = html;
-      }
-
-      box.appendChild(div);
-      box.scrollTop = box.scrollHeight;
-      return id;
-    }
-
-    function updateChatMessage(id, html) {
-      const el = document.getElementById(id);
-      if (el) el.innerHTML = html;
-    }
-
-    function clearChat() {
-      const box = document.getElementById('chat-messages');
-      const t = I18N[currentLang];
-      box.innerHTML = `<div class="bg-[#0f172a] border border-slate-800 rounded-2xl p-3 text-slate-300">${t.welcome}</div>`;
-    }
-
     // =========================================================================
-    // 11. ЭКСПОРТ .GEOJSON И .KML
+    // 9. УПРАВЛЕНИЕ API-КЛЮЧОМ, ЭКСПОРТ И ВКЛАДКИ ИНТЕРФЕЙСА
     // =========================================================================
-    function exportData(format) {
-      if (!currentGeoJson) return;
-      const baseName = (currentGeoJson.name || 'GeoVision_Export')
-        .replace(/[^a-zA-Zа-яА-ЯәіңғүұқөһӘІҢҒҮҰҚӨҺ0-9_-]+/g, '_')
-        .replace(/^_+|_+$/g, '');
-
-      let content = '';
-      let mime = '';
-      let filename = '';
-
-      if (format === 'geojson') {
-        content = JSON.stringify(currentGeoJson, null, 2);
-        mime = 'application/geo+json;charset=utf-8';
-        filename = `GeoVision_${baseName}.geojson`;
-      } else {
-        content = convertGeoJsonToKml(currentGeoJson);
-        mime = 'application/vnd.google-earth.kml+xml;charset=utf-8';
-        filename = `GeoVision_${baseName}.kml`;
-      }
-
-      const blob = new Blob([content], { type: mime });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-
-      showToast(`Файл ${filename} скачан`, 'success');
-    }
-
-    function convertGeoJsonToKml(geojson) {
-      const placemarks = (geojson.features || []).map((f, idx) => {
-        const p = f.properties || {};
-        const name = escapeXml(p.name || p.id || `Feature #${idx + 1}`);
-        const z = getFeatureZ(f);
-
-        let geomXml = '';
-        if (f.geometry.type === 'Point') {
-          const c = f.geometry.coordinates;
-          geomXml = `<Point><coordinates>${c[0]},${c[1]},${z !== null ? z : 0}</coordinates></Point>`;
-        } else if (f.geometry.type === 'LineString') {
-          const coordsStr = f.geometry.coordinates.map(c => `${c[0]},${c[1]},${c[2] || 0}`).join(' ');
-          geomXml = `<LineString><coordinates>${coordsStr}</coordinates></LineString>`;
-        } else if (f.geometry.type === 'Polygon' && f.geometry.coordinates[0]) {
-          const coordsStr = f.geometry.coordinates[0].map(c => `${c[0]},${c[1]},${c[2] || 0}`).join(' ');
-          geomXml = `<Polygon><outerBoundaryIs><LinearRing><coordinates>${coordsStr}</coordinates></LinearRing></outerBoundaryIs></Polygon>`;
-        }
-
-        const extData = Object.entries(p)
-          .map(([k, v]) => `<Data name="${escapeXml(k)}"><value>${escapeXml(String(v ?? ''))}</value></Data>`)
-          .join('');
-
-        return `<Placemark><name>${name}</name><ExtendedData>${extData}</ExtendedData>${geomXml}</Placemark>`;
-      }).join('\n    ');
-
-      return `<?xml version="1.0" encoding="UTF-8"?>
-<kml xmlns="http://www.opengis.net/kml/2.2">
-  <Document>
-    <name>${escapeXml(geojson.name || 'GeoVision AI Export')}</name>
-    ${placemarks}
-  </Document>
-</kml>`;
-    }
-
-    // =========================================================================
-    // 12. УПРАВЛЕНИЕ ВКЛАДКАМИ, РЕЖИМОМ ПРОЕКТОРА И LOCALSTORAGE КЛЮЧОМ
-    // =========================================================================
-    function switchView(viewName) {
-      const ws = document.getElementById('view-workstation');
-      const ld = document.getElementById('view-landing');
-      const btnWs = document.getElementById('tab-workstation-btn');
-      const btnLd = document.getElementById('tab-landing-btn');
-
-      if (viewName === 'workstation') {
-        ws.classList.remove('hidden');
-        ld.classList.add('hidden');
-        btnWs.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition bg-sky-500 text-white shadow';
-        btnLd.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition text-slate-400 hover:text-white';
-        if (map) setTimeout(() => map.invalidateSize(), 100);
-      } else {
-        ws.classList.add('hidden');
-        ld.classList.remove('hidden');
-        btnLd.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition bg-sky-500 text-white shadow';
-        btnWs.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition text-slate-400 hover:text-white';
-      }
-    }
-
-    function toggleCompactMode() {
-      isCompactMode = !isCompactMode;
-      const tablePanel = document.getElementById('table-panel');
-      const btnText = document.getElementById('compact-btn-text');
-
-      if (isCompactMode) {
-        tablePanel.style.height = '42px';
-        isTableCollapsed = true;
-        document.getElementById('table-collapse-icon').className = 'fa-solid fa-chevron-up';
-        btnText.textContent = 'Обычный вид';
-      } else {
-        tablePanel.style.height = '220px';
-        isTableCollapsed = false;
-        document.getElementById('table-collapse-icon').className = 'fa-solid fa-chevron-down';
-        btnText.textContent = 'Режим проектора';
-      }
-      setTimeout(() => { if (map) map.invalidateSize(); }, 220);
-    }
-
-    function toggleTableHeight() {
-      const tablePanel = document.getElementById('table-panel');
-      const icon = document.getElementById('table-collapse-icon');
-      isTableCollapsed = !isTableCollapsed;
-      if (isTableCollapsed) {
-        tablePanel.style.height = '42px';
-        icon.className = 'fa-solid fa-chevron-up';
-      } else {
-        tablePanel.style.height = '220px';
-        icon.className = 'fa-solid fa-chevron-down';
-      }
-      setTimeout(() => { if (map) map.invalidateSize(); }, 220);
-    }
-
     function openApiModal() {
-      document.getElementById('gemini-key-input').value = localStorage.getItem(GEMINI_STORAGE_KEY) || '';
+      document.getElementById('gemini-key-input').value = localStorage.getItem('geovision_gemini_key') || '';
       document.getElementById('api-modal').classList.remove('hidden');
     }
-
-    function closeApiModal() {
-      document.getElementById('api-modal').classList.add('hidden');
-    }
+    function closeApiModal() { document.getElementById('api-modal').classList.add('hidden'); }
 
     function saveGeminiKey() {
       const val = document.getElementById('gemini-key-input').value.trim();
-      if (val && val.length >= 12) {
-        localStorage.setItem(GEMINI_STORAGE_KEY, val);
-        showToast('API-ключ сохранен в браузере (localStorage)', 'success');
-      } else if (!val) {
-        localStorage.removeItem(GEMINI_STORAGE_KEY);
+      if (val) {
+        localStorage.setItem('geovision_gemini_key', val);
       } else {
-        showToast('Ключ слишком короткий', 'warning');
-        return;
+        localStorage.removeItem('geovision_gemini_key');
       }
-      syncApiKeyUi();
+      updateApiBadge();
       closeApiModal();
     }
 
     function clearGeminiKey() {
-      localStorage.removeItem(GEMINI_STORAGE_KEY);
+      localStorage.removeItem('geovision_gemini_key');
       document.getElementById('gemini-key-input').value = '';
-      syncApiKeyUi();
+      updateApiBadge();
       closeApiModal();
-      showToast('API-ключ удалён', 'info');
     }
 
-    function syncApiKeyUi() {
-      const hasKey = Boolean(localStorage.getItem(GEMINI_STORAGE_KEY));
-      const dot = document.getElementById('api-dot');
-      const txt = document.getElementById('api-status-text');
-      if (hasKey) {
-        dot.className = 'w-2 h-2 rounded-full bg-sky-400 animate-pulse';
-        txt.textContent = 'Gemini API: Подключен';
-      } else {
-        dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
-        txt.textContent = 'Автономный движок';
-      }
+    function updateApiBadge() {
+      const hasKey = Boolean(localStorage.getItem('geovision_gemini_key'));
+      document.getElementById('api-dot').className = hasKey ? 'w-2 h-2 rounded-full bg-emerald-400' : 'w-2 h-2 rounded-full bg-amber-400';
+      document.getElementById('api-badge-text').textContent = hasKey ? 'Gemini API: Подключён' : 'Gemini API: Автономно';
     }
 
-    function showToast(message, type = 'info') {
-      const container = document.getElementById('toast-container');
-      const el = document.createElement('div');
-      const colors = {
-        success: 'bg-emerald-950/95 border-emerald-500/50 text-emerald-200',
-        warning: 'bg-amber-950/95 border-amber-500/50 text-amber-200',
-        error: 'bg-rose-950/95 border-rose-500/50 text-rose-200',
-        info: 'bg-slate-900/95 border-sky-500/50 text-sky-200'
-      };
-      el.className = `pointer-events-auto px-4 py-2.5 rounded-xl border text-xs font-medium shadow-xl backdrop-blur transition-opacity duration-300 ${colors[type] || colors.info}`;
-      el.textContent = message;
-      container.appendChild(el);
-      setTimeout(() => {
-        el.style.opacity = '0';
-        setTimeout(() => el.remove(), 300);
-      }, 3600);
+    function exportGeoJSON() {
+      const blob = new Blob([JSON.stringify(currentGeoJSON, null, 2)], { type: 'application/geo+json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'geovision_cleaned.geojson';
+      a.click();
     }
 
-    function escapeHtml(str) {
-      return String(str)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
+    function exportKML() {
+      const placemarks = currentGeoJSON.features.map(f => {
+        const p = f.properties;
+        let geomXml = '';
+        if (f.geometry.type === 'Point') {
+          geomXml = `<Point><coordinates>${f.geometry.coordinates.join(',')}</coordinates></Point>`;
+        } else if (f.geometry.type === 'LineString') {
+          geomXml = `<LineString><coordinates>${f.geometry.coordinates.map(c => c.join(',')).join(' ')}</coordinates></LineString>`;
+        } else if (f.geometry.type === 'Polygon') {
+          geomXml = `<Polygon><outerBoundaryIs><LinearRing><coordinates>${f.geometry.coordinates[0].map(c => c.join(',')).join(' ')}</coordinates></LinearRing></outerBoundaryIs></Polygon>`;
+        }
+        return `<Placemark><name>${p.name}</name><ExtendedData><Data name="id"><value>${p.id}</value></Data><Data name="cadastre_num"><value>${p.cadastre_num || ''}</value></Data></ExtendedData>${geomXml}</Placemark>`;
+      }).join('\n');
+
+      const kml = `<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>GeoVision AI Export</name>${placemarks}</Document></kml>`;
+      const blob = new Blob([kml], { type: 'application/vnd.google-earth.kml+xml' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'geovision_cleaned.kml';
+      a.click();
     }
 
-    function escapeXml(str) {
-      return String(str)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&apos;');
+    function switchView(view) {
+      document.getElementById('view-landing').classList.toggle('hidden', view !== 'landing');
+      document.getElementById('view-studio').classList.toggle('hidden', view !== 'studio');
+      if (view === 'studio') setTimeout(() => map.invalidateSize(), 100);
     }
+
+    function switchBottomTab(tab) {
+      document.getElementById('tab-content-table').classList.toggle('hidden', tab !== 'table');
+      document.getElementById('tab-content-anomalies').classList.toggle('hidden', tab !== 'anomalies');
+      document.getElementById('btab-table').className = tab === 'table' ? 'px-2.5 py-1 rounded-lg bg-slate-800 text-sky-400 text-xs font-bold' : 'px-2.5 py-1 rounded-lg text-slate-400 hover:text-white text-xs font-semibold';
+      document.getElementById('btab-anomalies').className = tab === 'anomalies' ? 'px-2.5 py-1 rounded-lg bg-slate-800 text-rose-400 text-xs font-bold flex items-center gap-1.5' : 'px-2.5 py-1 rounded-lg text-slate-400 hover:text-white text-xs font-semibold flex items-center gap-1.5';
+    }
+
+    function toggleProjectorMode() {
+      document.body.classList.toggle('projector-mode');
+      setTimeout(() => map.invalidateSize(), 120);
+    }
+
+    // Инициализация при запуске
+    updateApiBadge();
+    setLanguage('ru');
+    loadPresetDataset('astana');
   </script>
 </body>
 </html>
