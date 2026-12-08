@@ -64,12 +64,16 @@
         </div>
       </div>
 
-      <div class="flex items-center gap-2">
+      <div class="flex flex-wrap items-center gap-2">
         <button id="tab-landing-btn" onclick="switchView('landing')" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:bg-slate-800 transition">
-          <i class="fa-solid fa-circle-info mr-1.5 text-sky-400"></i>О платформе
+          <i class="fa-solid fa-circle-info mr-1.5 text-sky-400"></i>О платформе и тарифах
         </button>
         <button id="tab-studio-btn" onclick="switchView('studio')" class="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-sky-500 text-white shadow-md shadow-sky-500/25 hover:bg-sky-400 transition">
           <i class="fa-solid fa-layer-group mr-1.5"></i>Рабочая станция ГИС
+        </button>
+        <button id="plan-badge-btn" onclick="openPlanModal()" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/25 transition flex items-center gap-1.5">
+          <i class="fa-solid fa-crown text-[11px]"></i>
+          <span id="active-plan-label">Тариф: Pro Демо</span>
         </button>
         <button id="api-status-badge" onclick="openApiModal()" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800/90 border border-slate-700 text-slate-300 hover:border-sky-500/50 transition flex items-center gap-1.5">
           <span id="api-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
@@ -80,9 +84,9 @@
     </div>
   </header>
 
-  <!-- LANDING VIEW -->
-  <main id="view-landing" class="hidden flex-1 max-w-6xl mx-auto px-4 py-10 space-y-12">
-    <section class="text-center space-y-5 py-6">
+  <!-- LANDING & PRICING VIEW -->
+  <main id="view-landing" class="hidden flex-1 max-w-6xl mx-auto px-4 py-8 space-y-10">
+    <section class="text-center space-y-4 py-4">
       <span class="inline-block text-xs font-semibold px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-300 border border-emerald-500/30">
         Экзаменационный проект по «Основам ИИ» • КазГАСА (ГИК 26-1)
       </span>
@@ -90,9 +94,9 @@
         Интеллектуальный веб-просмотрщик <span class="text-transparent bg-clip-text bg-gradient-to-r from-sky-400 to-emerald-400">GeoJSON и KML</span> для геодезистов и кадастра
       </h1>
       <p class="text-slate-300 max-w-3xl mx-auto text-sm md:text-base leading-relaxed">
-        Открывайте полевые съёмки в WGS 84 и местных системах координат (СК-42 / МСК) прямо в браузере без установки QGIS и ArcGIS. Встроенный ИИ-геоаналитик находит дубликаты пикетов, выбросы высот Z, рассчитывает сферические площади и отвечает на русском, казахском и английском языках.
+        Открывайте полевые съёмки в WGS 84 и местных системах координат (СК-42 / МСК) прямо в браузере без установки QGIS и ArcGIS. Сокращает время камеральной проверки на 94% (с 35 минут до 2 минут).
       </p>
-      <div class="flex flex-wrap justify-center gap-3 pt-2">
+      <div class="flex flex-wrap justify-center gap-3 pt-1">
         <button onclick="switchView('studio')" class="px-6 py-3 rounded-xl bg-sky-500 hover:bg-sky-400 text-white font-bold text-sm shadow-lg shadow-sky-500/25 transition">
           <i class="fa-solid fa-rocket mr-2"></i>Открыть ИИ-просмотрщик
         </button>
@@ -102,18 +106,127 @@
       </div>
     </section>
 
-    <section class="grid md:grid-cols-3 gap-4">
-      <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-5 space-y-2">
-        <div class="text-sky-400 font-bold text-sm"><i class="fa-solid fa-compass-drafting mr-2"></i>WGS 84 + СК-42 / МСК</div>
-        <p class="text-xs text-slate-400 leading-relaxed">Автоматический пересчёт плоских прямоугольных координат (зоны 13 Астана и 14 Алматы) и исправление перепутанных осей широты/долготы.</p>
+    <!-- PRICING & MONETIZATION MODEL -->
+    <section class="space-y-4">
+      <div class="text-center space-y-1">
+        <h2 class="text-xl md:text-2xl font-extrabold text-white">Модель монетизации и тарифные планы (Freemium SaaS)</h2>
+        <p class="text-xs text-slate-400">Выберите план, чтобы протестировать его в рабочей станции ГИС</p>
       </div>
-      <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-5 space-y-2">
-        <div class="text-emerald-400 font-bold text-sm"><i class="fa-solid fa-wand-magic-sparkles mr-2"></i>ИИ-аудит с учётом рельефа</div>
-        <p class="text-xs text-slate-400 leading-relaxed">Медианный анализ высот Z с режимами для равнины и гор Алматы, поиск дубликатов пикетов, автоочистка и кнопка отмены Undo.</p>
+
+      <div class="grid md:grid-cols-3 gap-4">
+        <!-- FREEMIUM -->
+        <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-5 flex flex-col justify-between space-y-4">
+          <div class="space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="text-sm font-bold text-slate-200">Freemium (Базовый)</span>
+              <span class="text-[11px] px-2 py-0.5 rounded bg-slate-800 text-slate-400">Для студентов</span>
+            </div>
+            <div class="text-3xl font-extrabold text-white">0 ₸ <span class="text-xs font-normal text-slate-400">/ навсегда</span></div>
+            <ul class="text-xs text-slate-300 space-y-2 pt-2 border-t border-slate-800">
+              <li><i class="fa-solid fa-check text-emerald-400 mr-2"></i>Просмотр файлов GeoJSON и KML до 5 МБ</li>
+              <li><i class="fa-solid fa-check text-emerald-400 mr-2"></i>3 картографические подложки (OSM, Спутник, Топо)</li>
+              <li><i class="fa-solid fa-check text-emerald-400 mr-2"></i>Базовый поиск дубликатов и высот Z</li>
+              <li class="text-slate-500"><i class="fa-solid fa-xmark mr-2"></i>Без пересчёта местных СК-42 / МСК</li>
+            </ul>
+          </div>
+          <button onclick="selectPlan('freemium')" class="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold border border-slate-700 transition">
+            Выбрать Freemium
+          </button>
+        </div>
+
+        <!-- PRO ENGINEER -->
+        <div class="bg-slate-900 border-2 border-emerald-500/70 rounded-2xl p-5 flex flex-col justify-between space-y-4 shadow-xl shadow-emerald-500/10 relative">
+          <span class="absolute -top-3 right-4 px-2.5 py-0.5 rounded-full bg-emerald-500 text-slate-950 text-[10px] font-extrabold uppercase">Рекомендуемый</span>
+          <div class="space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="text-sm font-bold text-white">Pro Инженер</span>
+              <span class="text-[11px] px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300">Кадастр и ГИС</span>
+            </div>
+            <div class="text-3xl font-extrabold text-white">4 900 ₸ <span class="text-xs font-normal text-slate-400">/ мес</span></div>
+            <ul class="text-xs text-slate-200 space-y-2 pt-2 border-t border-slate-800">
+              <li><i class="fa-solid fa-check text-emerald-400 mr-2"></i>Файлы до 100 МБ без ограничений</li>
+              <li><i class="fa-solid fa-check text-emerald-400 mr-2"></i>Безлимитный 3-язычный ИИ-аналитик (Gemini)</li>
+              <li><i class="fa-solid fa-check text-emerald-400 mr-2"></i>Автоочистка в 1 клик + отмена Undo</li>
+              <li><i class="fa-solid fa-check text-emerald-400 mr-2"></i>Пересчёт местных СК-42 / МСК (Астана / Алматы)</li>
+            </ul>
+          </div>
+          <button onclick="selectPlan('pro')" class="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold transition">
+            Активировать Pro (Демо)
+          </button>
+        </div>
+
+        <!-- BUREAU / UNIVERSITY -->
+        <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-5 flex flex-col justify-between space-y-4">
+          <div class="space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="text-sm font-bold text-slate-200">Bureau / Вуз</span>
+              <span class="text-[11px] px-2 py-0.5 rounded bg-sky-500/15 text-sky-300">Командам</span>
+            </div>
+            <div class="text-3xl font-extrabold text-white">29 000 ₸ <span class="text-xs font-normal text-slate-400">/ мес</span></div>
+            <ul class="text-xs text-slate-300 space-y-2 pt-2 border-t border-slate-800">
+              <li><i class="fa-solid fa-check text-sky-400 mr-2"></i>До 15 рабочих мест в проектной группе / кафедре</li>
+              <li><i class="fa-solid fa-check text-sky-400 mr-2"></i>REST API для интеграции с 1С и корпоративными ГИС</li>
+              <li><i class="fa-solid fa-check text-sky-400 mr-2"></i>Облачный архив ведомостей и съёмок</li>
+              <li><i class="fa-solid fa-check text-sky-400 mr-2"></i>Приоритетная поддержка и шаблоны отчётов</li>
+            </ul>
+          </div>
+          <button onclick="selectPlan('bureau')" class="w-full py-2.5 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 text-xs font-bold border border-sky-500/40 transition">
+            Активировать Bureau (Демо)
+          </button>
+        </div>
       </div>
-      <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-5 space-y-2">
-        <div class="text-violet-400 font-bold text-sm"><i class="fa-solid fa-language mr-2"></i>3-язычный ИИ (RU / KZ / EN)</div>
-        <p class="text-xs text-slate-400 leading-relaxed">Интеграция с актуальными моделями Google Gemini (динамический выбор модели для ключей AQ.Ab... и AIza...) + автономный режим.</p>
+
+      <!-- UNIT ECONOMICS & ROI CALCULATOR -->
+      <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-5 grid md:grid-cols-12 gap-5 items-center">
+        <div class="md:col-span-6 space-y-3">
+          <div class="text-sm font-bold text-white flex items-center gap-2">
+            <i class="fa-solid fa-calculator text-sky-400"></i>
+            Калькулятор эффекта и Unit-экономики
+          </div>
+          <p class="text-xs text-slate-400">
+            Передвигайте ползунок, чтобы рассчитать экономию времени инженера и себестоимость обслуживания:
+          </p>
+          <div class="space-y-1">
+            <div class="flex justify-between text-xs font-semibold">
+              <span class="text-slate-300">Проверяемых участков в месяц:</span>
+              <span id="calc-plots-val" class="text-sky-400 font-mono">20 участков</span>
+            </div>
+            <input type="range" id="calc-plots-slider" min="5" max="100" value="20" oninput="updateEconomicsCalc()" class="w-full accent-sky-500 cursor-pointer" />
+          </div>
+          <div class="grid grid-cols-3 gap-2 pt-1 text-center font-mono">
+            <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-2">
+              <div class="text-[10px] text-slate-400 font-sans">LLM API (Gemini)</div>
+              <div class="text-xs font-bold text-white">~180 ₸ / юзер</div>
+            </div>
+            <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-2">
+              <div class="text-[10px] text-slate-400 font-sans">Хостинг + Карты</div>
+              <div class="text-xs font-bold text-white">~120 ₸ / юзер</div>
+            </div>
+            <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-2">
+              <div class="text-[10px] text-slate-400 font-sans">Маржа Pro</div>
+              <div class="text-xs font-bold text-emerald-400">~93% (4 600 ₸)</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="md:col-span-6 bg-slate-950/70 border border-slate-800 rounded-xl p-4 grid grid-cols-2 gap-3">
+          <div>
+            <div class="text-[11px] text-slate-400">Время вручную (35 мин/уч.)</div>
+            <div id="calc-manual-time" class="text-lg font-extrabold text-rose-400 font-mono">11.7 часов</div>
+          </div>
+          <div>
+            <div class="text-[11px] text-slate-400">В GeoVision AI (2 мин/уч.)</div>
+            <div id="calc-ai-time" class="text-lg font-extrabold text-emerald-400 font-mono">0.7 часов</div>
+          </div>
+          <div>
+            <div class="text-[11px] text-slate-400">Чистая экономия времени</div>
+            <div id="calc-saved-time" class="text-lg font-extrabold text-sky-400 font-mono">11.0 часов (−94%)</div>
+          </div>
+          <div>
+            <div class="text-[11px] text-slate-400">Выручка MVP (50 Pro + 3 Bureau)</div>
+            <div class="text-lg font-extrabold text-white font-mono">332 000 ₸/мес</div>
+          </div>
+        </div>
       </div>
     </section>
   </main>
@@ -332,6 +445,45 @@
     </div>
   </main>
 
+  <!-- PLAN SWITCHER MODAL -->
+  <div id="plan-modal" class="hidden fixed inset-0 z-[2000] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-5 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 class="font-bold text-white text-base flex items-center gap-2">
+          <i class="fa-solid fa-crown text-emerald-400"></i>
+          <span>Управление тарифом (SaaS-модель)</span>
+        </h3>
+        <button onclick="closePlanModal()" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <p class="text-xs text-slate-300 leading-relaxed">
+        Переключайте тарифный план для демонстрации монетизации:
+      </p>
+      <div class="space-y-2 text-xs">
+        <button onclick="selectPlan('freemium'); closePlanModal();" class="w-full p-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 flex items-center justify-between text-left">
+          <div>
+            <div class="font-bold text-white">Freemium — 0 ₸ / мес</div>
+            <div class="text-[11px] text-slate-400">Файлы до 5 МБ, только WGS 84</div>
+          </div>
+          <span class="text-slate-300 font-semibold">Выбрать</span>
+        </button>
+        <button onclick="selectPlan('pro'); closePlanModal();" class="w-full p-3 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 flex items-center justify-between text-left">
+          <div>
+            <div class="font-bold text-emerald-300">Pro Инженер — 4 900 ₸ / мес</div>
+            <div class="text-[11px] text-slate-300">До 100 МБ, СК-42/МСК, безлимитный ИИ (маржа ~93%)</div>
+          </div>
+          <span class="text-emerald-300 font-bold">Демо Pro</span>
+        </button>
+        <button onclick="selectPlan('bureau'); closePlanModal();" class="w-full p-3 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/40 flex items-center justify-between text-left">
+          <div>
+            <div class="font-bold text-sky-300">Bureau / Вуз — 29 000 ₸ / мес</div>
+            <div class="text-[11px] text-slate-300">15 рабочих мест, REST API 1С/ГИС, архив</div>
+          </div>
+          <span class="text-sky-300 font-bold">Демо Bureau</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- GEMINI API MODAL -->
   <div id="api-modal" class="hidden fixed inset-0 z-[2000] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-5 space-y-4 shadow-2xl">
@@ -343,7 +495,7 @@
         <button onclick="closeApiModal()" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
       </div>
       <p class="text-xs text-slate-300 leading-relaxed">
-        Система поддерживает ключи Google AI Studio нового и старого образца (<strong>AQ.Ab...</strong> и <strong>AIza...</strong>) и автоматически выбирает доступную модель Gemini. Ключ сохраняется локально в вашем браузере (<code class="text-sky-300">localStorage</code>).
+        Система поддерживает ключи Google AI Studio (<strong>AQ.Ab...</strong> и <strong>AIza...</strong>) и автоматически выбирает доступную модель Gemini. Ключ сохраняется локально (<code class="text-sky-300">localStorage</code>).
       </p>
       <div>
         <label class="block text-[11px] font-semibold text-slate-400 mb-1">API-ключ Google Gemini (AQ.Ab... или AIza...)</label>
@@ -365,6 +517,52 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
   <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
   <script>
+    // =========================================================================
+    // 0. УПРАВЛЕНИЕ ТАРИФАМИ И КАЛЬКУЛЯТОРОМ ЭКОНОМИКИ
+    // =========================================================================
+    let activePlan = localStorage.getItem('geovision_plan') || 'pro';
+
+    function selectPlan(plan) {
+      activePlan = plan;
+      localStorage.setItem('geovision_plan', plan);
+      const badge = document.getElementById('plan-badge-btn');
+      const label = document.getElementById('active-plan-label');
+      const crsSelect = document.getElementById('crs-select');
+
+      if (plan === 'freemium') {
+        label.textContent = 'Тариф: Freemium (0 ₸)';
+        badge.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 border border-slate-700 text-slate-300 hover:bg-slate-700 transition flex items-center gap-1.5';
+        crsSelect.value = 'wgs84';
+        crsSelect.querySelector('option[value="sk42_13"]').disabled = true;
+        crsSelect.querySelector('option[value="sk42_14"]').disabled = true;
+      } else if (plan === 'bureau') {
+        label.textContent = 'Тариф: Bureau (29 000 ₸)';
+        badge.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-500/20 border border-sky-500/40 text-sky-300 hover:bg-sky-500/30 transition flex items-center gap-1.5';
+        crsSelect.querySelector('option[value="sk42_13"]').disabled = false;
+        crsSelect.querySelector('option[value="sk42_14"]').disabled = false;
+      } else {
+        label.textContent = 'Тариф: Pro Инженер (4 900 ₸)';
+        badge.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/25 transition flex items-center gap-1.5';
+        crsSelect.querySelector('option[value="sk42_13"]').disabled = false;
+        crsSelect.querySelector('option[value="sk42_14"]').disabled = false;
+      }
+      if (currentGeoJSON) reprocessCurrentDataset(false);
+    }
+
+    function openPlanModal() { document.getElementById('plan-modal').classList.remove('hidden'); }
+    function closePlanModal() { document.getElementById('plan-modal').classList.add('hidden'); }
+
+    function updateEconomicsCalc() {
+      const plots = Number(document.getElementById('calc-plots-slider').value);
+      document.getElementById('calc-plots-val').textContent = `${plots} участков`;
+      const manualH = (plots * 35) / 60;
+      const aiH = (plots * 2) / 60;
+      const savedH = manualH - aiH;
+      document.getElementById('calc-manual-time').textContent = `${manualH.toFixed(1)} часов`;
+      document.getElementById('calc-ai-time').textContent = `${aiH.toFixed(1)} часов`;
+      document.getElementById('calc-saved-time').textContent = `${savedH.toFixed(1)} часов (−94%)`;
+    }
+
     // =========================================================================
     // 1. МУЛЬТИЯЗЫЧНЫЙ СЛОВАРЬ (RU / KZ / EN)
     // =========================================================================
@@ -549,7 +747,6 @@
     // 4. ГЕОДЕЗИЧЕСКИЙ ПЕРЕСЧЁТ СК-42 / МСК (ГАУСС-КРЮГЕР) -> WGS 84
     // =========================================================================
     function gaussKrugerToWGS84(xInput, yInput, forcedZone = null) {
-      // В геодезии X — северное направление (~5.6 млн м), Y — восточное (~13.3 млн м с номером зоны)
       let north = xInput, east = yInput;
       if (xInput > 10000000 && yInput < 9000000) {
         east = xInput;
@@ -562,7 +759,6 @@
       const falseEasting = zone * 1000000 + 500000;
       const dy = east - falseEasting;
 
-      // Эллипсоид Красовского (СК-42) -> WGS 84
       const a = 6378245.0;
       const f = 1 / 298.3;
       const e2 = 2 * f - f * f;
@@ -600,7 +796,6 @@
         + (5 - 2 * C1 + 28 * T1 - 3 * C1 * C1 + 8 * ep2 + 24 * T1 * T1) * Math.pow(D, 5) / 120
       ) / cosPhi1;
 
-      // Поправка перехода Красовский -> WGS 84 для территории РК (~ -1.1" по долготе)
       const latDeg = latRad * 180 / Math.PI - 0.00012;
       const lonDeg = lonRad * 180 / Math.PI - 0.00145;
       return [Number(lonDeg.toFixed(6)), Number(latDeg.toFixed(6))];
@@ -612,13 +807,12 @@
       const z = coord.length > 2 ? Number(coord[2]) : null;
 
       const isProjected = (Math.abs(c0) > 180 || Math.abs(c1) > 90) || crsMode.startsWith('sk42');
-      if (isProjected) {
+      if (isProjected && activePlan !== 'freemium') {
         const zone = crsMode === 'sk42_13' ? 13 : crsMode === 'sk42_14' ? 14 : null;
         const [lon, lat] = gaussKrugerToWGS84(c0, c1, zone);
         return z !== null && !isNaN(z) ? [lon, lat, z] : [lon, lat];
       }
 
-      // Автоисправление перепутанных [Широта, Долгота] для Казахстана (широта 40..56, долгота 46..88)
       if (c0 >= 40 && c0 <= 56 && c1 >= 46 && c1 <= 88) {
         [c0, c1] = [c1, c0];
       }
@@ -676,7 +870,7 @@
 
       currentGeoJSON = { type: 'FeatureCollection', features };
       document.getElementById('active-crs-label').textContent =
-        detectedProjected || crsMode.startsWith('sk42')
+        (detectedProjected || crsMode.startsWith('sk42')) && activePlan !== 'freemium'
           ? 'СК-42/МСК → WGS 84 (EPSG:4326)'
           : 'WGS 84 (EPSG:4326)';
 
@@ -696,6 +890,11 @@
     function handleFileUpload(event) {
       const file = event.target.files[0];
       if (!file) return;
+      const maxMb = activePlan === 'freemium' ? 5 : 100;
+      if (file.size > maxMb * 1024 * 1024) {
+        alert(`На тарифе ${activePlan.toUpperCase()} лимит размера файла — ${maxMb} МБ. Переключитесь на Pro Инженер.`);
+        return;
+      }
       const reader = new FileReader();
       reader.onload = (e) => {
         try {
@@ -759,7 +958,6 @@
       return { type: 'FeatureCollection', features };
     }
 
-    // Drag & Drop
     const mapWrap = document.getElementById('map-wrapper');
     const dropOverlay = document.getElementById('drop-overlay');
     mapWrap.addEventListener('dragover', (e) => { e.preventDefault(); dropOverlay.classList.remove('hidden'); });
@@ -801,7 +999,6 @@
         const p = f.properties;
         const c = getFirstCoord(f.geometry);
 
-        // 1. Проверка дубликатов точек
         if (f.geometry.type === 'Point' && c) {
           const key = `${c[0].toFixed(6)},${c[1].toFixed(6)}`;
           if (seenCoords.has(key)) {
@@ -818,7 +1015,6 @@
           }
         }
 
-        // 2. Проверка выбросов высоты Z
         const z = Number(p.elevation_z);
         if (!isNaN(z) && validZ.length >= 3 && Math.abs(z - medZ) > zThreshold) {
           anomalies.push({
@@ -831,7 +1027,6 @@
           });
         }
 
-        // 3. Проверка пустого кадастрового номера
         if (!p.cadastre_num || String(p.cadastre_num).trim() === '') {
           anomalies.push({
             index: idx,
@@ -921,7 +1116,6 @@
       appendChatMessage('ai', I18N[currentLang].fixedMsg(fixedCount));
     }
 
-    // Сферический расчёт площади полигона (формула Жирара / WGS 84) и периметра
     function calculateGeodesicMetrics() {
       const R = 6378137.0;
       let totalAreaM2 = 0;
@@ -966,7 +1160,6 @@
         }
       });
 
-      // Если полигона нет, но есть >= 3 точек — считаем замыкающий контур по пикетам
       if (totalAreaM2 === 0 && pts.length >= 3) {
         const closed = [...pts, pts[0]];
         totalAreaM2 = ringArea(closed);
@@ -1029,6 +1222,7 @@
 
         if (f.geometry.type === 'Point') {
           const [lon, lat] = f.geometry.coordinates;
+          if (Math.abs(lat) > 90 || Math.abs(lon) > 180) return;
           let marker;
           if (anom) {
             marker = L.marker([lat, lon], {
@@ -1133,11 +1327,11 @@
       const f = currentGeoJSON.features[idx];
       if (!f) return;
       const c = getFirstCoord(f.geometry);
-      if (c) map.setView([c[1], c[0]], 17);
+      if (c && Math.abs(c[1]) <= 90) map.setView([c[1], c[0]], 17);
     }
 
     // =========================================================================
-    // 8. УМНЫЙ 3-ЯЗЫЧНЫЙ ИИ-ЧАТ + ДИНАМИЧЕСКИЙ ВЫЗОВ GEMINI API (AQ.Ab... / AIza...)
+    // 8. УМНЫЙ 3-ЯЗЫЧНЫЙ ИИ-ЧАТ + ДИНАМИЧЕСКИЙ ВЫЗОВ GEMINI API
     // =========================================================================
     function appendChatMessage(role, htmlText) {
       const box = document.getElementById('chat-messages');
@@ -1190,7 +1384,6 @@
 
       appendChatMessage('user', userText);
 
-      // Локальные пространственные команды с подсветкой на карте
       const low = userText.toLowerCase();
       if (/(аномал|ошиб|дефект|қате|anomal|error)/i.test(low)) {
         runSpatialAudit(true);
@@ -1221,7 +1414,6 @@
         return;
       }
 
-      // Вызов реального Google Gemini API с автоподбором доступной модели
       const loadingId = 'msg-' + Date.now();
       appendChatMessage('ai', `<span id="${loadingId}" class="text-sky-300"><i class="fa-solid fa-spinner fa-spin mr-1.5"></i>Gemini анализирует слой...</span>`);
 
@@ -1254,10 +1446,7 @@
     }
 
     async function callGeminiDynamic(promptText, apiKey) {
-      // Актуальные модели 2026 года (без устаревшей gemini-1.5-flash)
       const candidates = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-3-flash-preview'];
-
-      // Автоматически подтягиваем реальный список моделей, доступных конкретно для ключа AQ.Ab... / AIza...
       try {
         const listRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`);
         if (listRes.ok) {
@@ -1373,6 +1562,8 @@
 
     // Инициализация при запуске
     updateApiBadge();
+    selectPlan(activePlan);
+    updateEconomicsCalc();
     setLanguage('ru');
     loadPresetDataset('astana');
   </script>
